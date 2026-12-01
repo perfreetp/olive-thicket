@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>电动护理床 · 内部连杆机构演示</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/konva/8.4.3/konva.min.js"></script>
+<style>
+  :root{
+    --bg:#0f1622; --panel:#16202f; --panel2:#1d2a3d; --line:#2c3e57;
+    --fg:#e6edf6; --mut:#8ea2bd; --accent:#46b1ff; --accent2:#ffb347;
+    --frame:#9fb4cc; --board:#dfe8f2; --boardEdge:#7d93ad; --link:#ffd166;
+    --act:#5ad19a; --rail:#b48cf2; --cover:#42566f; --danger:#ff8a8a;
+  }
+  @media (prefers-color-scheme: light){
+    :root:not([data-theme="dark"]){
+      --bg:#eef2f7; --panel:#ffffff; --panel2:#f4f7fb; --line:#d4deea;
+      --fg:#1b2733; --mut:#5c7088; --accent:#0b7fd0; --accent2:#d98324;
+      --frame:#5a6b7d; --board:#33465b; --boardEdge:#20303f; --link:#b8860b;
+      --act:#1e8f5f; --rail:#7a4fc0; --cover:#9fb2c8; --danger:#d64545;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{background:var(--bg);color:var(--fg);
+    font:14px/1.5 "Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    display:flex;flex-direction:column;overflow:hidden}
+  header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+    padding:10px 18px;background:var(--panel);border-bottom:1px solid var(--line)}
+  header h1{font-size:16px;margin:0;font-weight:600;letter-spacing:.5px}
+  .readouts{display:flex;gap:10px;margin-left:auto;flex-wrap:wrap}
+  .ro{background:var(--panel2);border:1px solid var(--line);border-radius:10px;
+    padding:6px 14px;min-width:104px;text-align:center}
+  .ro .k{font-size:11px;color:var(--mut);letter-spacing:1px}
+  .ro .v{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+  .ro.a .v{color:var(--accent)} .ro.b .v{color:var(--accent2)} .ro.h .v{color:var(--act)}
+  .wrap{flex:1;display:flex;min-height:0}
+  .stagebox{flex:1;position:relative;min-width:0}
+  aside{width:286px;flex:none;background:var(--panel);border-left:1px solid var(--line);
+    padding:16px;overflow:auto;display:flex;flex-direction:column;gap:18px}
+  .ctl h3{margin:0 0 8px;font-size:12px;color:var(--mut);letter-spacing:1px;font-weight:600}
+  .slider-row{display:flex;align-items:center;gap:10px}
+  input[type=range]{flex:1;accent-color:var(--accent);height:22px}
+  .sval{width:54px;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+  .ticks{position:relative;height:24px;margin:1px 2px 0}
+  .ticks i{position:absolute;top:0;width:1px;height:7px;background:var(--mut);opacity:.6}
+  .ticks em{position:absolute;top:9px;font-style:normal;font-size:10px;color:var(--mut);transform:translateX(-50%)}
+  .btns{display:flex;gap:8px}
+  button{flex:1;padding:9px 8px;border-radius:9px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--fg);cursor:pointer;font-size:13px;font-weight:600;transition:.15s}
+  button:hover{border-color:var(--accent);color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#04121f}
+  button.primary:hover{filter:brightness(1.08);color:#04121f}
+  .legend{display:grid;grid-template-columns:1fr 1fr;gap:7px 10px;font-size:12px}
+  .legend div{display:flex;align-items:center;gap:7px;color:var(--mut)}
+  .swatch{width:18px;height:4px;border-radius:2px;flex:none}
+  .swatch.dot{width:9px;height:9px;border-radius:50%}
+  .note{font-size:11.5px;color:var(--mut);background:var(--panel2);border:1px solid var(--line);
+    border-radius:9px;padding:10px;line-height:1.65}
+  .cover-state{font-size:12px;color:var(--mut);margin:8px 0 0}
+  .cover-state b{color:var(--accent2)}
+  @media (max-width:860px){.wrap{flex-direction:column}
+    aside{width:auto;border-left:none;border-top:1px solid var(--line);max-height:44%}}
+</style>
+</head>
+<body>
+<header>
+  <h1>电动护理床 · 内部连杆机构</h1>
+  <div class="readouts">
+    <div class="ro a"><div class="k">背板角度 α</div><div class="v" id="roAlpha">0.0°</div></div>
+    <div class="ro b"><div class="k">腿板角度 β</div><div class="v" id="roBeta">0.0°</div></div>
+    <div class="ro h"><div class="k">床面高度 H</div><div class="v" id="roHeight">48.0 cm</div></div>
+  </div>
+</header>
+<div class="wrap">
+  <div class="stagebox" id="stagebox"></div>
+  <aside>
+    <div class="ctl">
+      <h3>背部抬升（电动推杆 · 0–65°）</h3>
+      <div class="slider-row">
+        <input type="range" id="slAlpha" min="0" max="65" step="0.5" value="0">
+        <span class="sval" id="sAlpha">0.0°</span>
+      </div>
+      <div class="ticks" id="ticksAlpha"></div>
+    </div>
+    <div class="ctl">
+      <h3>整体升降（立柱伸缩 · 30–80 cm）</h3>
+      <div class="slider-row">
+        <input type="range" id="slHeight" min="30" max="80" step="0.5" value="48">
+        <span class="sval" id="sHeight">48.0</span>
+      </div>
+    </div>
+    <div class="ctl">
+      <h3>预置体位（在两者间来回切换/拖动）</h3>
+      <div class="btns">
+        <button id="btnFlat">平躺位</button>
+        <button id="btnFowler" class="primary">半卧位 55°</button>
+      </div>
+    </div>
+    <div class="ctl">
+      <h3>侧面板</h3>
+      <div class="btns"><button id="btnCover">拖开 / 合上侧面板</button></div>
+      <p class="cover-state">当前：<b id="coverState">合上（遮盖内部）</b>，也可直接在图上按住面板向右拖</p>
+    </div>
+    <div class="ctl">
+      <h3>图线说明</h3>
+      <div class="legend">
+        <div><span class="swatch" style="background:var(--frame)"></span>床架 / 底盘</div>
+        <div><span class="swatch" style="background:var(--board)"></span>床板（背/座/腿）</div>
+        <div><span class="swatch" style="background:var(--link)"></span>定长传动连杆</div>
+        <div><span class="swatch" style="background:var(--act)"></span>电动直线推杆</div>
+        <div><span class="swatch" style="background:var(--rail)"></span>两侧护栏</div>
+        <div><span class="swatch dot" style="background:var(--accent2)"></span>铰接点</div>
+      </div>
+    </div>
+    <div class="note">
+      腿板、小腿角度<b style="color:var(--fg)">并非各自线性给定</b>：背板经定长连杆 L1 带动扭矩管摇臂，再经定长连杆 L2 推起腿板，小腿由固定铰 F 经定长杆 L3 约束。各角度均由<b style="color:var(--fg)">两圆相交按杆长实时解算</b>。护栏是随各段床板转动的平行四杆：竖杆始终垂直于所在床板、顶杆平行于床板，故护栏顶的绝对高度随床板角度改变；整体升降时护栏随床面整体平移，与床面保持固定相对高度。
+    </div>
+  </aside>
+</div>
+
+<script>
+/* ================= 1. 运动学常量（经数值验证，单位 cm，y 向上） ================= */
+const DEG=Math.PI/180, RAD=180/Math.PI;
+const GEO={
+  A:{x:0,y:0}, B:{x:40,y:0},
+  L_BACK:46,L_THIGH:35,L_CALF:35,
+  rk:16, th_k0:-160*DEG,
+  T:{x:28,y:-6}, ri:14, ti:-150*DEG,
+  ro:8, delta:-40*DEG, rd:18, td:-110*DEG,
+  F:{x:48,y:-6}, re:9, the0:-90*DEG,
+  P0:{x:-18,y:-18}, ra:20, tha:-125*DEG
+};
+const H_MIN=30,H_MAX=80,H0=48,ALPHA_MAX=65*DEG,FOWLER_ALPHA=55*DEG;
+const RAIL_H=26;                       // 护栏顶相对床面的固定安装高度(cm)
+
+function twoCircle(P1,r1,P2,r2){
+  const dx=P2.x-P1.x,dy=P2.y-P1.y,d=Math.hypot(dx,dy);
+  if(d>r1+r2+1e-9||d<Math.abs(r1-r2)-1e-9||d<1e-12) return null;
+  const a=(r1*r1-r2*r2+d*d)/(2*d), h=Math.sqrt(Math.max(0,r1*r1-a*a));
+  const ux=dx/d,uy=dy/d,mx=P1.x+a*ux,my=P1.y+a*uy;
+  return [{x:mx-h*uy,y:my+h*ux},{x:mx+h*uy,y:my-h*ux}];
+}
+const closest=(cs,r)=>cs.reduce((b,c)=>
+  Math.hypot(c.x-r.x,c.y-r.y)<Math.hypot(b.x-r.x,b.y-r.y)?c:b);
+
+const backCrank=a=>({x:GEO.A.x+GEO.rk*Math.cos(GEO.th_k0+a),y:GEO.A.y+GEO.rk*Math.sin(GEO.th_k0+a)});
+const rkrIn  =p=>({x:GEO.T.x+GEO.ri*Math.cos(p),y:GEO.T.y+GEO.ri*Math.sin(p)});
+const rkrOut =p=>({x:GEO.T.x+GEO.ro*Math.cos(p+GEO.delta),y:GEO.T.y+GEO.ro*Math.sin(p+GEO.delta)});
+const thighCrank=b=>({x:GEO.B.x+GEO.rd*Math.cos(GEO.td+b),y:GEO.B.y+GEO.rd*Math.sin(GEO.td+b)});
+const knee=b=>({x:GEO.B.x+GEO.L_THIGH*Math.cos(b),y:GEO.B.y+GEO.L_THIGH*Math.sin(b)});
+const foot=(b,g)=>{const K=knee(b);return{x:K.x+GEO.L_CALF*Math.cos(b+g),y:K.y+GEO.L_CALF*Math.sin(b+g)};};
+const calfPt=(b,g)=>{const K=knee(b);return{x:K.x+GEO.re*Math.cos(GEO.the0+b+g),y:K.y+GEO.re*Math.sin(GEO.the0+b+g)};};
+const actPt=a=>({x:GEO.A.x+GEO.ra*Math.cos(GEO.tha+a),y:GEO.A.y+GEO.ra*Math.sin(GEO.tha+a)});
+
+/* 定长杆 L1/L2/L3 不硬编码：由平躺装配位（α=β=γ=0）的几何坐标精确解出，
+   之后在整个运动中保持恒定——这正是“按连杆长度关系”求解，而非线性给定角度。 */
+(function deriveRodLengths(){
+  const dist=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
+  const K0=backCrank(0), I0=rkrIn(GEO.ti), O0=rkrOut(GEO.ti), D0=thighCrank(0);
+  const knee0=knee(0), E0=calfPt(0,0);
+  GEO.L1=dist(I0,K0); GEO.L2=dist(D0,O0); GEO.L3=dist(E0,GEO.F);
+})();
+
+/* 连续分支求解：记录上一步角度，逐 1° 推进（支持正反向拖动） */
+let prevPhi=GEO.ti,prevBeta=0,prevGamma=0,solvedUpTo=0;
+function resetSolver(){prevPhi=GEO.ti;prevBeta=0;prevGamma=0;solvedUpTo=0;}
+function stepOnce(alpha){
+  const Ip=closest(twoCircle(backCrank(alpha),GEO.L1,GEO.T,GEO.ri),rkrIn(prevPhi));
+  prevPhi=Math.atan2(Ip.y-GEO.T.y,Ip.x-GEO.T.x);
+  const Dp=closest(twoCircle(rkrOut(prevPhi),GEO.L2,GEO.B,GEO.rd),thighCrank(prevBeta));
+  prevBeta=Math.atan2(Dp.y-GEO.B.y,Dp.x-GEO.B.x)-GEO.td;
+  const K=knee(prevBeta);
+  const Ep=closest(twoCircle(K,GEO.re,GEO.F,GEO.L3),calfPt(prevBeta,prevGamma));
+  prevGamma=Math.atan2(Ep.y-K.y,Ep.x-K.x)-GEO.the0-prevBeta;
+}
+function solve(alpha){
+  alpha=Math.max(0,Math.min(ALPHA_MAX,alpha));
+  const target=Math.round(alpha*RAD);
+  if(target<solvedUpTo) resetSolver();
+  while(solvedUpTo<target){solvedUpTo++; stepOnce(solvedUpTo*DEG);}
+  const beta=prevBeta,gamma=prevGamma;
+  return {alpha,beta,gamma,phi:prevPhi,
+    K:knee(beta),P:foot(beta,gamma),
+    // 背板朝头端（屏幕左，世界 -x）：绕 A 抬升时端点向左上
+    backEnd:{x:GEO.A.x-GEO.L_BACK*Math.cos(alpha),y:GEO.A.y+GEO.L_BACK*Math.sin(alpha)},
+    bc:backCrank(alpha),rI:rkrIn(prevPhi),rO:rkrOut(prevPhi),
+    tc:thighCrank(beta),cp:calfPt(beta,gamma),ap:actPt(alpha)};
+}
+
+/* ================= 2. 舞台与坐标变换 ================= */
+const S=4;                                   // px / cm
+const WMINX=-50,WMAXX=90;                    // 世界取景
+let X0=70, GROUND_Y=560;                     // 屏幕原点x；地面屏幕y
+const wx=x=>X0+x*S;
+const wy=(y,H)=>GROUND_Y-30*S-(H+y)*S;       // 地面处世界 y=-30（床面 H 时）
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+const stage=new Konva.Stage({container:'stagebox',width:900,height:640});
+const fixedLayer=new Konva.Layer();          // 地面/底盘/外套管（不随升降）
+const movLayer=new Konva.Layer();            // 随床面升降
+stage.add(fixedLayer,movLayer);
+
+const line=(p1,p2,color,w,extra={})=>new Konva.Line(
+  {points:[p1.x,p1.y,p2.x,p2.y],stroke:color,strokeWidth:w,lineCap:'round',lineJoin:'round',...extra});
+const dot=(p,r,color,fill)=>new Konva.Circle(
+  {x:p.x,y:p.y,radius:r,stroke:color,strokeWidth:1.5,fill:fill||color,perfectDrawEnabled:false});
+function boardPoly(x1,y1,x2,y2,t){
+  const ang=Math.atan2(y2-y1,x2-x1),nx=-Math.sin(ang),ny=Math.cos(ang);
+  return [{x:x1+nx*t/2,y:y1+ny*t/2},{x:x2+nx*t/2,y:y2+ny*t/2},
+          {x:x2-nx*t/2,y:y2-ny*t/2},{x:x1-nx*t/2,y:y1-ny*t/2}];
+}
+const polyScreen=(poly,H)=>poly.flatMap(p=>[wx(p.x),wy(p.y,H)]);
+// 任意两个屏幕方向角之间的弧（自动取短弧），ang 为 atan2 屏幕角
+function arcBetween(c,r,ang1,ang2,color){
+  let d=ang2-ang1;
+  while(d>Math.PI)d-=2*Math.PI; while(d<-Math.PI)d+=2*Math.PI;
+  const pts=[],n=28;
+  for(let i=0;i<=n;i++){const t=ang1+d*i/n;pts.push(c.x+r*Math.cos(t),c.y+r*Math.sin(t));}
+  return new Konva.Line({points:pts,stroke:color,strokeWidth:2});
+}
+const screenAng=(p,c)=>Math.atan2(p.y-c.y,p.x-c.x);
+
+const state={alpha:0,H:H0,coverOpen:false};
+let sol=solve(0);
+
+/* ================= 3. 固定层：地面 + 底盘 + 立柱外套管 ================= */
+function renderFixed(){
+  fixedLayer.destroyChildren();
+  // 地面
+  fixedLayer.add(new Konva.Line({points:[wx(WMINX),GROUND_Y,wx(WMAXX),GROUND_Y],
+    stroke:css('--mut'),strokeWidth:2,dash:[10,7]}));
+  for(let gx=WMINX;gx<=WMAXX;gx+=12)
+    fixedLayer.add(new Konva.Line({points:[wx(gx),GROUND_Y,wx(gx)-8,GROUND_Y+12],
+      stroke:css('--mut'),strokeWidth:1,opacity:.5}));
+  fixedLayer.add(new Konva.Text({x:wx(WMAXX)-70,y:GROUND_Y+16,text:'地面（固定基准）',
+    fontSize:11,fill:css('--mut')}));
+  // 底盘纵梁（世界 y=-30，地面处）
+  const by=wy(-30,H_MIN);
+  fixedLayer.add(new Konva.Rect({x:wx(-30),y:by-12,width:116*S,height:12,
+    fill:css('--panel2'),stroke:css('--frame'),strokeWidth:2,cornerRadius:4}));
+  fixedLayer.add(new Konva.Text({x:wx(-28),y:by-10,text:'固定底盘',fontSize:11,fill:css('--mut')}));
+  // 两根立柱外套管（固定）
+  [{x:-22},{x:62}].forEach(c=>{
+    const x=wx(c.x), top=wy(-3,H_MAX);        // 升到最高时内柱也不出套
+    fixedLayer.add(new Konva.Rect({x:x-8,y:top,width:16,height:by-top,
+      fill:css('--panel2'),stroke:css('--frame'),strokeWidth:1.5,cornerRadius:3,opacity:.92}));
+    fixedLayer.add(dot({x,y:by-6},4,css('--frame')));
+  });
+  fixedLayer.add(new Konva.Text({x:wx(8),y:by-30,text:'升降立柱（外套管固定 / 内柱随床面）',
+    fontSize:11,fill:css('--mut')}));
+}
+
+/* ================= 4. 随动层主渲染 ================= */
+function render(){
+  sol=solve(state.alpha);
+  const H=state.H,a=sol.alpha,b=sol.beta,g=sol.gamma;
+  movLayer.destroyChildren();
+
+  /* --- 内柱（随床面升降） --- */
+  const baseTop=wy(-30,H_MIN);
+  [{x:-22},{x:62}].forEach(c=>{
+    const x=wx(c.x), deckY=wy(-3,H);
+    movLayer.add(new Konva.Rect({x:x-4.5,y:deckY,width:9,height:baseTop-deckY-6,
+      fill:css('--act'),cornerRadius:2,opacity:.9}));
+    movLayer.add(dot({x,y:deckY},4,css('--frame'),css('--panel2')));
+  });
+
+  /* --- 床架纵梁（床面下 3cm，覆盖头端到脚端） --- */
+  movLayer.add(new Konva.Rect({x:wx(-48),y:wy(-3,H),width:130*S,height:3*S,
+    fill:css('--panel2'),stroke:css('--frame'),strokeWidth:2,cornerRadius:3}));
+
+  /* --- 内部连杆机构 --- */
+  const lk=css('--link'),ac=css('--act');
+  // 电动推杆：缸体（粗半透明）+ 伸缩杆（细）
+  const P0s={x:wx(GEO.P0.x),y:wy(GEO.P0.y,H)}, aps={x:wx(sol.ap.x),y:wy(sol.ap.y,H)};
+  const mid={x:(P0s.x+aps.x)/2,y:(P0s.y+aps.y)/2};
+  movLayer.add(line(P0s,mid,ac,8,{opacity:.5}));
+  movLayer.add(line(mid,aps,ac,3.5));
+  movLayer.add(dot(P0s,4,ac)); movLayer.add(dot(aps,3.5,ac));
+  movLayer.add(new Konva.Text({x:P0s.x-10,y:P0s.y+8,text:'电动推杆',fontSize:10,fill:ac}));
+  // 背板曲柄 + L1 + 扭矩管摇臂
+  const bcs={x:wx(sol.bc.x),y:wy(sol.bc.y,H)}, rIs={x:wx(sol.rI.x),y:wy(sol.rI.y,H)};
+  const Ts={x:wx(GEO.T.x),y:wy(GEO.T.y,H)}, rOs={x:wx(sol.rO.x),y:wy(sol.rO.y,H)};
+  movLayer.add(line({x:wx(GEO.A.x),y:wy(0,H)},bcs,lk,3));
+  movLayer.add(line(bcs,rIs,lk,2.5));
+  movLayer.add(line(Ts,rIs,lk,3));
+  movLayer.add(line(Ts,rOs,lk,3));
+  movLayer.add(new Konva.Circle({x:Ts.x,y:Ts.y,radius:6,stroke:css('--accent2'),
+    strokeWidth:2,fill:css('--panel2')}));
+  movLayer.add(new Konva.Text({x:Ts.x-6,y:Ts.y-20,text:'扭矩管摇臂',fontSize:10,fill:lk}));
+  // L2 + 腿板曲柄
+  const tcs={x:wx(sol.tc.x),y:wy(sol.tc.y,H)};
+  movLayer.add(line(rOs,tcs,lk,2.5));
+  movLayer.add(line({x:wx(GEO.B.x),y:wy(0,H)},tcs,lk,3));
+  // 小腿：固定铰 F —L3— 膝处曲柄 E
+  const Fs={x:wx(GEO.F.x),y:wy(GEO.F.y,H)}, cps={x:wx(sol.cp.x),y:wy(sol.cp.y,H)};
+  const Ks={x:wx(sol.K.x),y:wy(sol.K.y,H)};
+  movLayer.add(line(Fs,cps,lk,2.5));
+  movLayer.add(dot(Fs,3.5,css('--frame')));
+  movLayer.add(line(Ks,cps,lk,3));
+  // 杆名标注
+  movLayer.add(new Konva.Text({x:(bcs.x+rIs.x)/2-6,y:(bcs.y+rIs.y)/2-14,text:'L1',fontSize:10,fill:lk}));
+  movLayer.add(new Konva.Text({x:(rOs.x+tcs.x)/2-6,y:(rOs.y+tcs.y)/2-14,text:'L2',fontSize:10,fill:lk}));
+  movLayer.add(new Konva.Text({x:(Fs.x+cps.x)/2-6,y:(Fs.y+cps.y)/2+6,text:'L3',fontSize:10,fill:lk}));
+
+  /* --- 床板 --- */
+  const t=2.4,bf=css('--board'),be=css('--boardEdge');
+  const A=GEO.A, seatB=GEO.B, kneeB=sol.K, footB=sol.P;
+  [[A,sol.backEnd],[A,seatB],[seatB,kneeB],[kneeB,footB]].forEach(([p,q])=>
+    movLayer.add(new Konva.Line({points:polyScreen(boardPoly(p.x,p.y,q.x,q.y,t),H),
+      closed:true,fill:bf,stroke:be,strokeWidth:2,lineJoin:'round'})));
+  movLayer.add(new Konva.Text({x:wx((A.x+sol.backEnd.x)/2)-12,y:wy((A.y+sol.backEnd.y)/2,H)-18,text:'背板',fontSize:11,fill:css('--fg')}));
+  movLayer.add(new Konva.Text({x:wx((A.x+seatB.x)/2)-8,y:wy(0,H)+8,text:'座面',fontSize:11,fill:css('--fg')}));
+  movLayer.add(new Konva.Text({x:wx((seatB.x+kneeB.x)/2)-12,y:wy((seatB.y+kneeB.y)/2,H)-18,text:'大腿板',fontSize:11,fill:css('--fg')}));
+  movLayer.add(new Konva.Text({x:wx((kneeB.x+footB.x)/2)-12,y:wy((kneeB.y+footB.y)/2,H)-18,text:'小腿板',fontSize:11,fill:css('--fg')}));
+
+  /* --- 铰点 --- */
+  [[A,'A 背铰'],[seatB,'B 腿铰'],[kneeB,'K 膝铰']].forEach(([p,n])=>{
+    movLayer.add(dot({x:wx(p.x),y:wy(p.y,H)},4.5,css('--accent2'),css('--panel2')));
+    movLayer.add(new Konva.Text({x:wx(p.x)+6,y:wy(p.y,H)-16,text:n,fontSize:10,fill:css('--accent2')}));
+  });
+  movLayer.add(dot({x:wx(footB.x),y:wy(footB.y,H)},3.5,css('--accent2'),css('--panel2')));
+
+  /* --- 角度弧 α / β（屏幕系顺时针为正，对应世界 CCW 抬起） --- */
+  const As={x:wx(GEO.A.x),y:wy(0,H)}, Bs={x:wx(GEO.B.x),y:wy(0,H)};
+  const backS={x:wx(sol.backEnd.x),y:wy(sol.backEnd.y,H)};
+  const kneeS={x:wx(sol.K.x),y:wy(sol.K.y,H)};
+  const aFlat=Math.PI, aNow=screenAng(backS,As);
+  movLayer.add(arcBetween(As,30,aFlat,aNow,css('--accent')));
+  const am=(aFlat+aNow)/2;
+  movLayer.add(new Konva.Text({x:As.x+38*Math.cos(am)-12,y:As.y+38*Math.sin(am)-8,
+    text:`α=${(a*RAD).toFixed(1)}°`,fontSize:12,fontStyle:'bold',fill:css('--accent')}));
+  const bNow=screenAng(kneeS,Bs);
+  movLayer.add(arcBetween(Bs,26,0,bNow,css('--accent2')));
+  movLayer.add(new Konva.Text({x:Bs.x+30,y:Bs.y-12,text:`β=${(b*RAD).toFixed(1)}°`,
+    fontSize:12,fontStyle:'bold',fill:css('--accent2')}));
+
+  /* --- 护栏：每段为固连在该段床板上的平行四杆（竖杆⊥床面、顶杆∥床面），随段转动 --- */
+  const railSegments=[
+    {p1:A,           p2:sol.backEnd, na:Math.PI/2-a},   // 背板段
+    {p1:A,           p2:seatB,       na:Math.PI/2},     // 座面段
+    {p1:seatB,       p2:kneeB,       na:b+Math.PI/2},   // 大腿段
+    {p1:kneeB,       p2:footB,       na:b+g+Math.PI/2}, // 小腿段
+  ];
+  drawRails(railSegments,H,true);
+  drawRails(railSegments,H,false);
+  // 背板护栏顶相对座面(y=0)的绝对高度：随 α 升高而改变（法向净空恒为 RAIL_H）
+  const bn={x:Math.cos(Math.PI/2-a),y:Math.sin(Math.PI/2-a)};
+  const backTopHead={x:sol.backEnd.x+RAIL_H*bn.x, y:sol.backEnd.y+RAIL_H*bn.y};
+  const dimX=backTopHead.x+2.5;
+  movLayer.add(line({x:wx(dimX),y:wy(0,H)},{x:wx(dimX),y:wy(backTopHead.y,H)},
+    css('--rail'),1.5,{dash:[3,3]}));
+  movLayer.add(new Konva.Text({x:wx(dimX)+5,y:wy(backTopHead.y/2,H)-8,
+    text:`护栏顶高 ${backTopHead.y.toFixed(1)} cm（随 α 变）`,fontSize:10,fill:css('--rail')}));
+
+  /* --- 床面高度 H 标注（地面→床面） --- */
+  const hx=wx(WMAXX-3);
+  movLayer.add(line({x:hx,y:wy(0,H)},{x:hx,y:GROUND_Y},css('--act'),2,{dash:[4,4]}));
+  movLayer.add(new Konva.Text({x:hx-72,y:(wy(0,H)+GROUND_Y)/2-9,text:`H=${H.toFixed(1)} cm`,
+    fontSize:13,fontStyle:'bold',fill:css('--act')}));
+
+  /* --- 简化人体 --- */
+  drawPerson(H,a,b,g);
+
+  /* --- 侧面板（可拖盖板） --- */
+  renderCover(H);
+
+  stage.batchDraw();
+  updateReadouts();
+}
+
+function drawRails(segs,H,far){
+  const off=far?11:0, col=css('--rail'), w=far?1.6:2.6,
+        dash=far?[5,5]:undefined, op=far?0.4:1;
+  const S2=p=>({x:wx(p.x),y:wy(p.y,H)+off});
+  segs.forEach(({p1,p2,na})=>{
+    const n={x:Math.cos(na),y:Math.sin(na)};          // 该段床面法向（世界）
+    const t1=S2({x:p1.x+RAIL_H*n.x,y:p1.y+RAIL_H*n.y});
+    const t2=S2({x:p2.x+RAIL_H*n.x,y:p2.y+RAIL_H*n.y});
+    movLayer.add(line(S2(p1),t1,col,w,{dash,opacity:op}));   // 竖杆 ⊥ 床面
+    movLayer.add(line(S2(p2),t2,col,w,{dash,opacity:op}));
+    movLayer.add(line(t1,t2,col,w,{dash,opacity:op}));        // 顶杆 ∥ 床面
+  });
+}
+
+function drawPerson(H,a,b,g){
+  const sk=css('--danger'),w=3, S2=p=>({x:wx(p.x),y:wy(p.y,H)});
+  const hip={x:GEO.A.x+3,y:2.6};
+  // 躯干朝头端（-x 方向），随背板 α 抬起
+  const shoulder={x:hip.x-29*Math.cos(a),y:hip.y+29*Math.sin(a)};
+  const head={x:shoulder.x-7*Math.cos(a),y:shoulder.y+7*Math.sin(a)};
+  const kp={x:hip.x+GEO.L_THIGH*Math.cos(b),y:hip.y+GEO.L_THIGH*Math.sin(b)};
+  const fp={x:kp.x+27*Math.cos(b+g),y:kp.y+27*Math.sin(b+g)};
+  movLayer.add(line(S2(hip),S2(shoulder),sk,w));
+  movLayer.add(line(S2(shoulder),S2(head),sk,w));
+  movLayer.add(dot(S2(head),5,sk));
+  movLayer.add(line(S2(hip),S2(kp),sk,w));
+  movLayer.add(line(S2(kp),S2(fp),sk,w));
+}
+
+/* ================= 5. 侧面板（水平拖动盖板） ================= */
+const COVER_OPEN=560;
+function renderCover(H){
+  const openX=state.coverOpen?COVER_OPEN:0;
+  const x=wx(WMINX+2), yTop=wy(2,H), yBot=wy(-24,H), wpx=(WMAXX-WMINX-4)*S;
+  const g=new Konva.Group({draggable:true,x:openX});
+  g.add(new Konva.Rect({x,y:yTop,width:wpx,height:yBot-yTop,
+    fill:css('--cover'),stroke:css('--frame'),strokeWidth:2,cornerRadius:8,
+    opacity:.93,shadowBlur:14,shadowColor:'#000',shadowOpacity:.3}));
+  g.add(new Konva.Rect({x:x+wpx/2-28,y:yTop+10,width:56,height:8,fill:css('--mut'),cornerRadius:4,opacity:.85}));
+  g.add(new Konva.Text({x:x+14,y:yTop+26,text:'侧面板 —— 按住向右拖开，查看内部连杆',
+    fontSize:13,fill:'#fff',opacity:.95}));
+  g.add(new Konva.Text({x:x+14,y:yBot-26,
+    text:state.coverOpen?'（已打开：内部机构可见）':'（合上：内部被遮盖）',
+    fontSize:11,fill:'#e6edf6',opacity:.85}));
+  g.dragBoundFunc(function(pos){
+    const abs=this.getAbsolutePosition();
+    let nx=this.x()+(pos.x-abs.x);
+    nx=Math.max(0,Math.min(COVER_OPEN,nx));
+    return {x:abs.x+nx-this.x(), y:pos.y};   // 仅允许水平
+  });
+  g.on('mouseenter',()=>stage.container().style.cursor='pointer');
+  g.on('mouseleave',()=>stage.container().style.cursor='default');
+  g.on('dragend',()=>{
+    state.coverOpen=g.x()>COVER_OPEN/2;
+    g.x(state.coverOpen?COVER_OPEN:0);
+    document.getElementById('coverState').textContent=
+      state.coverOpen?'已拖开（内部可见）':'合上（遮盖内部）';
+    stage.batchDraw();
+  });
+  movLayer.add(g);
+}
+
+/* ================= 6. 控件 / 读数 / 预置体位 ================= */
+function updateReadouts(){
+  document.getElementById('roAlpha').textContent=(state.alpha*RAD).toFixed(1)+'°';
+  document.getElementById('roBeta').textContent=(sol.beta*RAD).toFixed(1)+'°';
+  document.getElementById('roHeight').textContent=state.H.toFixed(1)+' cm';
+  document.getElementById('sAlpha').textContent=(state.alpha*RAD).toFixed(1)+'°';
+  document.getElementById('sHeight').textContent=state.H.toFixed(1);
+  document.getElementById('slAlpha').value=state.alpha*RAD;
+  document.getElementById('slHeight').value=state.H;
+}
+document.getElementById('slAlpha').addEventListener('input',e=>{state.alpha=+e.target.value*DEG;render();});
+document.getElementById('slHeight').addEventListener('input',e=>{state.H=+e.target.value;render();});
+
+const ticks=document.getElementById('ticksAlpha');
+[[0,'平躺'],[55,'半卧55°'],[65,'']].forEach(([v,l])=>{
+  const i=document.createElement('i');i.style.left=(v/65*100)+'%';ticks.appendChild(i);
+  if(l){const em=document.createElement('em');em.style.left=(v/65*100)+'%';em.textContent=l;ticks.appendChild(em);}
+});
+
+let raf=0;
+function goTo(targetAlpha,targetH){
+  cancelAnimationFrame(raf);
+  const s0={alpha:state.alpha,H:state.H},t0=performance.now(),dur=850;
+  (function step(now){
+    const k=Math.min(1,(now-t0)/dur), e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+    state.alpha=s0.alpha+(targetAlpha-s0.alpha)*e;
+    state.H=s0.H+(targetH-s0.H)*e;
+    render();
+    if(k<1)raf=requestAnimationFrame(step);
+  })(t0);
+}
+document.getElementById('btnFlat').onclick=()=>goTo(0,H0);
+document.getElementById('btnFowler').onclick=()=>goTo(FOWLER_ALPHA,H0);
+document.getElementById('btnCover').onclick=()=>{
+  state.coverOpen=!state.coverOpen;
+  document.getElementById('coverState').textContent=
+    state.coverOpen?'已拖开（内部可见）':'合上（遮盖内部）';
+  render();
+};
+
+/* ================= 7. 自适应 ================= */
+function fit(){
+  const box=document.getElementById('stagebox');
+  const w=Math.max(360,box.clientWidth),h=Math.max(420,box.clientHeight);
+  stage.width(w); stage.height(h);
+  GROUND_Y=h-70;
+  X0=Math.max(40,(w-(WMAXX-WMINX)*S)/2);
+  renderFixed(); render();
+}
+window.addEventListener('resize',fit);
+fit();
+</script>
+</body>
+</html>
