@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>曲水流觞 · Two.js</title>
+<style>
+  :root {
+    --ink: #3a2f23;
+    --paper: #f3ecdb;
+    --accent: #8c2f2b;
+    --card: #fbf6ea;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 18px 14px 26px;
+    background: linear-gradient(180deg, #efe6d1, #e4d8be);
+    color: var(--ink);
+    font-family: "Songti SC", "Noto Serif SC", "STSong", serif;
+  }
+  h1 {
+    margin: 0;
+    font-size: 26px;
+    letter-spacing: 8px;
+    color: var(--accent);
+  }
+  .sub {
+    margin: -6px 0 2px;
+    font-size: 13px;
+    color: #7a6c58;
+    letter-spacing: 2px;
+  }
+  #stage {
+    width: min(1000px, 96vw);
+    border-radius: 10px;
+    box-shadow: 0 10px 30px rgba(70, 55, 35, 0.25);
+    overflow: hidden;
+    cursor: crosshair;
+    background: #e8ddc4;
+  }
+  #stage svg { display: block; width: 100%; height: auto; }
+  .hud {
+    width: min(1000px, 96vw);
+    display: grid;
+    grid-template-columns: repeat(3, 1fr) auto auto;
+    gap: 10px;
+    align-items: stretch;
+  }
+  .stat {
+    background: var(--card);
+    border: 1px solid #d8cbb0;
+    border-radius: 8px;
+    padding: 10px 14px;
+    text-align: center;
+  }
+  .stat .label { font-size: 12px; color: #8a7c66; letter-spacing: 2px; }
+  .stat .value {
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+  .stat .unit { font-size: 12px; color: #8a7c66; margin-left: 2px; }
+  button {
+    font-family: inherit;
+    font-size: 15px;
+    letter-spacing: 3px;
+    padding: 0 22px;
+    border-radius: 8px;
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: #fdf3e0;
+    cursor: pointer;
+  }
+  button.ghost {
+    background: transparent;
+    color: var(--accent);
+  }
+  button:hover { opacity: 0.88; }
+  #hint {
+    width: min(1000px, 96vw);
+    text-align: center;
+    font-size: 13px;
+    color: #6f6250;
+    min-height: 18px;
+    letter-spacing: 1px;
+  }
+  .note {
+    width: min(1000px, 96vw);
+    font-size: 12px;
+    color: #94876f;
+    line-height: 1.8;
+    text-align: justify;
+  }
+  @media (max-width: 720px) {
+    .hud { grid-template-columns: repeat(3, 1fr); }
+    .hud button { grid-column: span 1; padding: 10px 0; }
+  }
+</style>
+</head>
+<body>
+  <h1>曲 水 流 觞</h1>
+  <div class="sub">蜿蜒曲水 · 流杯浮酒 · 弯道徐行 · 窄口相让</div>
+
+  <div id="stage"></div>
+
+  <div class="hud">
+    <div class="stat">
+      <div class="label">平均水流速度</div>
+      <div><span class="value" id="hud-speed">--</span><span class="unit">px/s</span></div>
+    </div>
+    <div class="stat">
+      <div class="label">酒面平均倾斜角</div>
+      <div><span class="value" id="hud-tilt">0.0</span><span class="unit">°</span></div>
+    </div>
+    <div class="stat">
+      <div class="label">水中酒杯</div>
+      <div><span class="value" id="hud-count">0</span><span class="unit">只</span></div>
+    </div>
+    <button id="btn-pause">暂停</button>
+    <button id="btn-clear" class="ghost">清空</button>
+  </div>
+
+  <div id="hint">点按水面放置酒杯 · 弯道减速、直道加速、窄口排队、绕石而行</div>
+
+  <div class="note">
+    速度由路径几何决定：v(s) = v<sub>max</sub> / (1 + (|κ(s)|·R<sub>c</sub>)<sup>β</sup>)，曲率 κ 按弧长参数化的有符号曲率计算；
+    酒面倾角 α = arctan(v²κ / g)，随向心加速度变化并指向弯道外侧；杯间按椭圆包络计算安全间距，过近时后杯减速并向有空档的一侧侧移，
+    石块在 Frenet 坐标下收窄可通行横向边界，近石绕行、无路可走时停车等待。
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/two.js/0.8.14/two.min.js"></script>
+  <script src="geom.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
