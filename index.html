@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>食品封罐机 · 内部机构交互演示</title>
+<link rel="stylesheet" href="styles.css">
+<script src="https://cdn.jsdelivr.net/npm/pixi.js@7.3.3/dist/pixi.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pixi-viewport@4.34.4/dist/viewport.min.js"></script>
+</head>
+<body>
+<div id="app">
+  <canvas id="stage"></canvas>
+
+  <!-- 标题与材质图例 -->
+  <div class="panel" id="legend-panel">
+    <div class="title">食品封罐机 · 内部机构</div>
+    <div class="subtitle">双轨凸轮 — 摆杆 — 卷封轮 传动演示</div>
+    <div class="legend">
+      <div class="legend-item"><span class="swatch sw-gear"></span>齿轮 · 蓝灰锻钢</div>
+      <div class="legend-item"><span class="swatch sw-cam"></span>凸轮 · 锡青铜</div>
+      <div class="legend-item"><span class="swatch sw-lever"></span>摆杆 · 铸铁</div>
+      <div class="legend-item"><span class="swatch sw-roll"></span>卷封轮 · 工具钢</div>
+      <div class="legend-item"><span class="swatch sw-can"></span>罐体 · 马口铁</div>
+    </div>
+    <div class="hint-view">滚轮缩放 · 拖拽平移 · 点选卷封轮读数</div>
+  </div>
+
+  <!-- 右侧读数面板 -->
+  <div class="panel" id="readout-panel">
+    <div class="panel-head">卷封轮检测</div>
+    <div id="wheel-card">
+      <div class="empty-tip">点击画面中的 ① 或 ② 卷封轮<br>查看罐口间隙与压合力</div>
+    </div>
+
+    <div class="panel-head mt">传动链追踪 <span class="live-dot" id="live-dot"></span></div>
+    <table id="trace-table">
+      <tr><td>手柄转角 ψ</td><td id="t-psi">0.0°</td></tr>
+      <tr><td>齿轮副 z₁:z₂</td><td>18 : 14（外啮合反向）</td></tr>
+      <tr><td>主轴转角 θ</td><td id="t-theta">0.0°</td></tr>
+      <tr class="sub"><td>一轮凸轮升程 h₁</td><td id="t-h1">0.00 mm</td></tr>
+      <tr class="sub"><td>二轮凸轮升程 h₂</td><td id="t-h2">0.00 mm</td></tr>
+      <tr><td>一轮摆杆角 φ₁</td><td id="t-phi1">0.00°</td></tr>
+      <tr><td>二轮摆杆角 φ₂</td><td id="t-phi2">0.00°</td></tr>
+      <tr><td>一轮罐口间隙 g₁</td><td id="t-g1">—</td></tr>
+      <tr><td>二轮罐口间隙 g₂</td><td id="t-g2">—</td></tr>
+      <tr><td>当前压合轮</td><td id="t-active">—</td></tr>
+    </table>
+    <div class="trace-note" id="trace-note">暂停时画面高亮传动链：手柄齿轮 → 主轴齿轮 → 凸轮轨 → 摆杆 → 卷封轮</div>
+  </div>
+
+  <!-- 计算说明 -->
+  <div class="panel" id="formula-panel">
+    <button id="formula-toggle">计算说明 ▾</button>
+    <div id="formula-body" class="collapsed">
+      <p>凸轮升程 h(θ) 由梯形轮廓（匀加速平滑过渡）查表得到，凸轮向径 r = r₀ + h。</p>
+      <p>摆杆转角（余弦定理精确解）：<br><b>cosφ = (D² + L<sub>f</sub>² − r²) / (2D·L<sub>f</sub>)</b></p>
+      <p>卷封轮实际轮心：<br><b>Q = P + L<sub>r</sub>·rot(g, φ)</b></p>
+      <p>罐口间隙：<b>g = |Q − K| − (R<sub>罐</sub> + r<sub>轮</sub>)</b>，g≤0 为压合，过盈量 Δ = −g。</p>
+      <p>压合力估算（弹簧加载）：<b>F = F₀ + k·Δ</b>，F₀=150 N，k=25 N/mm。</p>
+    </div>
+  </div>
+
+  <!-- 底部控制条 -->
+  <div class="panel" id="control-bar">
+    <button id="btn-door" class="btn">打开侧盖板</button>
+    <div class="sep"></div>
+    <button id="btn-play" class="btn btn-primary">▶ 转动主轴</button>
+    <button id="btn-slow" class="btn">慢放</button>
+    <button id="btn-step-minus" class="btn">单步 −1°</button>
+    <button id="btn-step-plus" class="btn">单步 +1°</button>
+    <button id="btn-reset" class="btn">复位 θ=0</button>
+    <div class="sep"></div>
+    <label class="speed-label">主轴转速
+      <input type="range" id="speed" min="1" max="60" value="18" step="1">
+      <span id="speed-val">18 °/s</span>
+    </label>
+    <div class="sep"></div>
+    <button id="btn-view" class="btn">复位视角</button>
+  </div>
+
+  <!-- 盖板提示 -->
+  <div id="door-hint">← 拖动侧面盖板，露出内部机构</div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
