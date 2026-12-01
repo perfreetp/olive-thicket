@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>商场中庭飞沫传播模拟</title>
+<style>
+  :root{
+    --bg:#0e1420; --panel:rgba(18,26,40,.88); --fg:#e8eef7; --muted:#93a2b8;
+    --accent:#5cc8ff; --accent2:#ff7a59; --border:rgba(255,255,255,.12);
+    --track:rgba(255,255,255,.14);
+  }
+  @media (prefers-color-scheme: light){
+    :root:not([data-theme="dark"]){
+      --bg:#dfe6ef; --panel:rgba(255,255,255,.92); --fg:#162233; --muted:#5a6b82;
+      --accent:#0b7fc2; --accent2:#d8492b; --border:rgba(0,0,0,.14);
+      --track:rgba(0,0,0,.12);
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);
+    font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;color:var(--fg);}
+  #app{position:fixed;inset:0}
+  canvas{display:block}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:12px;
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    box-shadow:0 8px 28px rgba(0,0,0,.28);}
+  #panel{position:fixed;top:12px;left:max(12px,env(safe-area-inset-left,0px));
+    width:288px;max-height:calc(100vh - 24px);overflow-y:auto;padding:14px 14px 12px;z-index:10;}
+  #panel h1{font-size:15px;margin:0 0 2px;letter-spacing:.5px}
+  #panel .sub{font-size:11px;color:var(--muted);margin-bottom:10px}
+  .sec{border-top:1px solid var(--border);padding-top:10px;margin-top:10px}
+  .sec-t{font-size:12px;color:var(--accent);font-weight:600;margin-bottom:8px}
+  .row{margin-bottom:9px}
+  .row label{display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;color:var(--fg)}
+  .row label b{font-weight:600;color:var(--accent)}
+  input[type=range]{width:100%;accent-color:var(--accent);height:22px;background:transparent}
+  .seg{display:flex;gap:6px}
+  .seg button{flex:1;font-size:11px;padding:7px 4px;border-radius:8px;border:1px solid var(--border);
+    background:transparent;color:var(--fg);cursor:pointer;line-height:1.35}
+  .seg button.on{background:var(--accent);border-color:var(--accent);color:#06121f;font-weight:700}
+  .btns{display:flex;gap:6px;flex-wrap:wrap}
+  .btns button{font-size:12px;padding:7px 10px;border-radius:8px;border:1px solid var(--border);
+    background:transparent;color:var(--fg);cursor:pointer}
+  .btns button:hover{border-color:var(--accent);color:var(--accent)}
+  .legend{height:10px;border-radius:5px;margin:6px 0 3px;
+    background:linear-gradient(90deg,#143cb4,#00b4dc,#3cc85a,#f0d228,#eb3c28)}
+  .legend-cap{display:flex;justify-content:space-between;font-size:10px;color:var(--muted)}
+  #stats{position:fixed;right:max(12px,env(safe-area-inset-right,0px));
+    bottom:max(12px,env(safe-area-inset-bottom,0px));width:252px;padding:12px 14px;z-index:10;font-size:12px}
+  #stats h2{font-size:12px;margin:0 0 8px;color:var(--accent)}
+  .kv{display:flex;justify-content:space-between;gap:8px;margin:5px 0}
+  .kv span{color:var(--muted)}
+  .kv b{font-variant-numeric:tabular-nums;text-align:right}
+  .kv b.hot{color:var(--accent2)}
+  #hint{position:fixed;left:50%;transform:translateX(-50%);bottom:max(10px,env(safe-area-inset-bottom,0px));
+    font-size:11px;color:var(--muted);background:var(--panel);border:1px solid var(--border);
+    padding:5px 12px;border-radius:999px;z-index:9;white-space:nowrap}
+  #toggle{position:fixed;top:12px;left:max(12px,env(safe-area-inset-left,0px));z-index:11;
+    width:38px;height:38px;border-radius:10px;border:1px solid var(--border);background:var(--panel);
+    color:var(--fg);font-size:18px;display:none;cursor:pointer}
+  .note{font-size:10.5px;color:var(--muted);line-height:1.5;margin-top:8px}
+  @media (max-width:680px){
+    #toggle{display:block}
+    #panel{top:58px;width:calc(100vw - max(24px,env(safe-area-inset-left,0px) + env(safe-area-inset-right,0px)));
+      max-height:calc(100vh - 72px)}
+    #panel.hidden{display:none}
+    #stats{width:210px;font-size:11px;padding:10px}
+    #hint{display:none}
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<button id="toggle" title="显示/隐藏控制面板">☰</button>
+
+<div id="panel" class="card">
+  <h1>商场中庭飞沫传播模拟</h1>
+  <div class="sub">三层挑空 · 机械送风 · 气溶胶扩散与沉降</div>
+
+  <div class="sec-t">对照场景（同一批人）</div>
+  <div class="seg" id="modeSeg">
+    <button data-mode="roam" class="on">自由走动</button>
+    <button data-mode="escalator">扶梯口</button>
+    <button data-mode="edge">中庭边缘</button>
+  </div>
+
+  <div class="sec">
+    <div class="sec-t">送风参数</div>
+    <div class="row"><label>风速 <b id="vSpd">0.80 m/s</b></label>
+      <input id="spd" type="range" min="0" max="2.5" step="0.05" value="0.8"></div>
+    <div class="row"><label>送风水平方位 <b id="vAz">200°</b></label>
+      <input id="az" type="range" min="0" max="360" step="2" value="200"></div>
+    <div class="row"><label>送风俯角 <b id="vTilt">15°</b></label>
+      <input id="tilt" type="range" min="0" max="60" step="1" value="15"></div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-t">人群</div>
+    <div class="row"><label>人数 <b id="vPop">12 人</b></label>
+      <input id="pop" type="range" min="1" max="30" step="1" value="12"></div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-t">剖切浓度面（竖直面）</div>
+    <div class="row"><label>切面方位 <b id="vPa">30°</b></label>
+      <input id="pa" type="range" min="0" max="360" step="2" value="30"></div>
+    <div class="row"><label>切面偏移 <b id="vPo">0.0 m</b></label>
+      <input id="po" type="range" min="-17" max="17" step="0.5" value="0"></div>
+    <div class="legend"></div>
+    <div class="legend-cap"><span>低浓度</span><span>悬浮颗粒浓度 (颗/m³)</span><span>高浓度</span></div>
+    <div class="btns" style="margin-top:8px">
+      <button id="flip">翻转剖切侧</button>
+      <button id="reset">清空颗粒</button>
+      <button id="pause">暂停</button>
+    </div>
+  </div>
+
+  <div class="note">
+    浓度 = 切面薄片内悬浮颗粒数 ÷ 薄片网格体积，实时统计，无固定常量。<br>
+    颗粒仅与气流/重力作用，忽略颗粒间碰撞；落地后冻结并逐渐消亡。
+  </div>
+</div>
+
+<div id="stats" class="card">
+  <h2>切面实时浓度统计</h2>
+  <div class="kv"><span>悬浮颗粒</span><b id="stAir">0</b></div>
+  <div class="kv"><span>已沉降颗粒</span><b id="stSettle">0</b></div>
+  <div class="kv"><span>切面平均浓度</span><b id="stAvg">0.00 颗/m³</b></div>
+  <div class="kv"><span>切面峰值浓度</span><b class="hot" id="stPeak">0.00 颗/m³</b></div>
+  <div class="kv"><span>峰值位置 (x, 高度y, z)</span><b class="hot" id="stPos">—</b></div>
+</div>
+
+<div id="hint">左键拖拽旋转 · 滚轮缩放 · 右键平移</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.158.0/three.min.js"></script>
+<script>
+(function(){
+'use strict';
+/* ============ 尺度常量（单位：米） ============ */
+const HALF_X=15, HALF_Z=12, FLOOR_H=4, N_FLOOR=3, H=FLOOR_H*N_FLOOR;
+const VOID_HX=8, VOID_HZ=6;                 // 挑空中庭洞口
+const MAX_P=4500;                           // 颗粒池上限，保证单点绘制
+const SLAB=.3;
+const SLICE_THICK=.6;                       // 浓度统计薄片厚度
+const NX=96, NY=64;                         // 浓度网格
+const PLANE_W=2*Math.sqrt(HALF_X*HALF_X+HALF_Z*HALF_Z)+2, PLANE_H=H;
+
+/* ============ 渲染器 / 场景 / 相机 ============ */
+const app=document.getElementById('app');
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.localClippingEnabled=true;
+renderer.outputEncoding=THREE.sRGBEncoding;
+app.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x101826);
+scene.fog=new THREE.Fog(0x101826,55,110);
+const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,200);
+const orbit={r:34,theta:.7,phi:1.05,tx:0,ty:4.6,tz:0};
+function updateCam(){
+  camera.position.set(
+    orbit.tx+orbit.r*Math.sin(orbit.phi)*Math.cos(orbit.theta),
+    orbit.ty+orbit.r*Math.cos(orbit.phi),
+    orbit.tz+orbit.r*Math.sin(orbit.phi)*Math.sin(orbit.theta));
+  camera.lookAt(orbit.tx,orbit.ty,orbit.tz);
+}
+updateCam();
+scene.add(new THREE.HemisphereLight(0xbfd8ff,0x2a3344,.85));
+const dir=new THREE.DirectionalLight(0xffffff,.85); dir.position.set(18,30,12); scene.add(dir);
+scene.add(new THREE.AmbientLight(0xffffff,.25));
+
+/* ============ 简易轨道控制 ============ */
+const pointers=new Map();let pinchD=0;
+renderer.domElement.addEventListener('pointerdown',e=>{
+  renderer.domElement.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,b:e.button});
+  if(pointers.size===2){const p=[...pointers.values()];pinchD=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);}
+});
+renderer.domElement.addEventListener('pointermove',e=>{
+  if(!pointers.has(e.pointerId))return;
+  const prev=pointers.get(e.pointerId);const dx=e.clientX-prev.x,dy=e.clientY-prev.y;
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,b:prev.b});
+  if(pointers.size===2){
+    const p=[...pointers.values()];const d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);
+    if(pinchD>0)orbit.r=Math.max(8,Math.min(70,orbit.r*pinchD/d));pinchD=d;updateCam();return;
+  }
+  if(prev.b===2){ // 右键平移
+    const s=orbit.r*0.0016;
+    orbit.tx-=dx*s*Math.cos(orbit.theta);orbit.tz+=dx*s*Math.sin(orbit.theta);
+    orbit.ty=Math.max(0,Math.min(H,orbit.ty+dy*s));
+  }else{
+    orbit.theta-=dx*.005;orbit.phi=Math.max(.15,Math.min(1.52,orbit.phi-dy*.005));
+  }
+  updateCam();
+});
+function endPtr(e){pointers.delete(e.pointerId);if(pointers.size<2)pinchD=0;}
+renderer.domElement.addEventListener('pointerup',endPtr);
+renderer.domElement.addEventListener('pointercancel',endPtr);
+renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
+renderer.domElement.addEventListener('wheel',e=>{
+  orbit.r=Math.max(8,Math.min(70,orbit.r*(1+Math.sign(e.deltaY)*.08)));updateCam();
+},{passive:true});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);});
+
+/* ============ 剖切平面 ============ */
+const clipPlane=new THREE.Plane(new THREE.Vector3(1,0,0),0);
+let clipFlip=false;
+const clipMats=[];
+function regMat(m){clipMats.push(m);m.clippingPlanes=[clipPlane];m.clipShadows=true;return m;}
+
+/* ============ 建筑结构 ============ */
+const arch=new THREE.Group();scene.add(arch);
+const matFloor=regMat(new THREE.MeshStandardMaterial({color:0xcdd5e0,roughness:.85}));
+const matSlab =regMat(new THREE.MeshStandardMaterial({color:0x9fb0c3,roughness:.9}));
+const matWall =regMat(new THREE.MeshStandardMaterial({color:0x9fc6e8,transparent:true,opacity:.16,roughness:.25,metalness:.1}));
+const matFrame=regMat(new THREE.MeshStandardMaterial({color:0x5d7186,roughness:.6}));
+const matRail =regMat(new THREE.MeshStandardMaterial({color:0xdfe8f2,roughness:.4,metalness:.5}));
+const matEsc  =regMat(new THREE.MeshStandardMaterial({color:0x46566b,roughness:.55,metalness:.35}));
+function box(w,h,d,mat,x,y,z,ry){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+  m.position.set(x,y,z);if(ry)m.rotation.y=ry;arch.add(m);return m;
+}
+// 地层
+box(HALF_X*2,SLAB,HALF_Z*2,matFloor,0,-SLAB/2,0);
+// 两层带洞口的楼板（四条拼成环）
+[FLOOR_H,FLOOR_H*2].forEach(y=>{
+  box(HALF_X-VOID_HX,SLAB,HALF_Z*2,matSlab,-(VOID_HX+(HALF_X-VOID_HX)/2),y-SLAB/2,0);
+  box(HALF_X-VOID_HX,SLAB,HALF_Z*2,matSlab, (VOID_HX+(HALF_X-VOID_HX)/2),y-SLAB/2,0);
+  box(VOID_HX*2,SLAB,HALF_Z-VOID_HZ,matSlab,0,y-SLAB/2, (VOID_HZ+(HALF_Z-VOID_HZ)/2));
+  box(VOID_HX*2,SLAB,HALF_Z-VOID_HZ,matSlab,0,y-SLAB/2,-(VOID_HZ+(HALF_Z-VOID_HZ)/2));
+  // 洞口栏杆
+  const ry0=y+.55;
+  box(VOID_HX*2,.07,.07,matRail,0,ry0, VOID_HZ);box(VOID_HX*2,.07,.07,matRail,0,ry0,-VOID_HZ);
+  box(.07,.07,VOID_HZ*2,matRail, VOID_HX,ry0,0);box(.07,.07,VOID_HZ*2,matRail,-VOID_HX,ry0,0);
+  [[VOID_HX,VOID_HZ],[-VOID_HX,VOID_HZ],[VOID_HX,-VOID_HZ],[-VOID_HX,-VOID_HZ]].forEach(p=>{
+    box(.08,1.1,.08,matRail,p[0],y+.55,p[1]);
+  });
+});
+// 顶板
+box(HALF_X*2,SLAB,HALF_Z*2,matSlab,0,H+SLAB/2,0);
+// 玻璃幕墙 + 立柱
+box(HALF_X*2,H,.12,matWall,0,H/2,-HALF_Z);box(HALF_X*2,H,.12,matWall,0,H/2,HALF_Z);
+box(.12,H,HALF_Z*2,matWall,-HALF_X,H/2,0);box(.12,H,HALF_Z*2,matWall,HALF_X,H/2,0);
+for(let i=-3;i<=3;i++){
+  box(.18,H,.18,matFrame,i*HALF_X/3,H/2,-HALF_Z);box(.18,H,.18,matFrame,i*HALF_X/3,H/2,HALF_Z);
+  box(.18,H,.18,matFrame,-HALF_X,H/2,i*HALF_Z/3);box(.18,H,.18,matFrame,HALF_X,H/2,i*HALF_Z/3);
+}
+// 扶梯（西侧，两组并联，分别 1F→2F、2F→3F）
+function escalator(x,yBase){
+  const run=10,rise=FLOOR_H,len=Math.hypot(run,rise),ang=Math.atan2(rise,run);
+  const g=new THREE.Group();
+  const truss=new THREE.Mesh(new THREE.BoxGeometry(1.15,.32,len),matEsc);
+  truss.rotation.x=-ang;g.add(truss);
+  [-0.55,.55].forEach(dx=>{
+    const rail=new THREE.Mesh(new THREE.BoxGeometry(.09,.09,len),matRail);
+    rail.position.set(dx,.88,0);rail.rotation.x=-ang;g.add(rail);
+    const post=new THREE.Mesh(new THREE.BoxGeometry(.06,.8,len*.96),matFrame);
+    post.position.set(dx,.45,0);post.rotation.x=-ang;g.add(post);
+  });
+  g.position.set(x,yBase+rise/2,0);arch.add(g);
+  box(1.6,.12,1.4,matEsc,x,yBase+.06,-run/2-.7);
+  box(1.6,.12,1.4,matEsc,x,yBase+rise+.06,run/2+.7);
+}
+[-12.9,-11.1].forEach(x=>{escalator(x,0);escalator(x,FLOOR_H);});
+
+/* ============ 送风口 ============ */
+const ventDefs=[[-10,0],[10,0],[0,-8],[0,8]];
+const matVent=regMat(new THREE.MeshStandardMaterial({color:0x33465c,roughness:.5,metalness:.4}));
+const arrows=[];
+ventDefs.forEach(v=>{
+  box(1.7,.25,1.1,matVent,v[0],H-.35,v[1]);
+  const a=new THREE.ArrowHelper(new THREE.Vector3(0,-1,0),new THREE.Vector3(v[0],H-.6,v[1]),
+    2.2,0x66ccff,.45,.28);
+  scene.add(a);arrows.push(a);
+});
+
+/* ============ 文字精灵 ============ */
+function textSprite(txt,scale){
+  const c=document.createElement('canvas');c.width=256;c.height=96;
+  const g=c.getContext('2d');g.fillStyle='rgba(14,22,36,.75)';g.fillRect(0,0,256,96);
+  g.strokeStyle='rgba(120,180,230,.8)';g.lineWidth=4;g.strokeRect(2,2,252,92);
+  g.fillStyle='#cfe6ff';g.font='bold 44px Microsoft YaHei,sans-serif';g.textAlign='center';g.textBaseline='middle';
+  g.fillText(txt,128,50);
+  const t=new THREE.CanvasTexture(c);const m=new THREE.SpriteMaterial({map:t,transparent:true,depthTest:false});
+  const s=new THREE.Sprite(m);s.scale.set(scale*2.6,scale,1);s.renderOrder=5;return s;
+}
+const escSign=textSprite('扶 梯',1.1);escSign.position.set(-12.4,2.6,0);scene.add(escSign);
+['1F','2F','3F'].forEach((f,i)=>{const s=textSprite(f,.8);s.position.set(13.6,i*FLOOR_H+.7,-11.4);scene.add(s);});
+
+/* ============ 风场 ============ */
+const wind={speed:.8,az:200*Math.PI/180,tilt:15*Math.PI/180,dir:new THREE.Vector3()};
+function updateWindDir(){
+  wind.dir.set(Math.cos(wind.tilt)*Math.cos(wind.az),-Math.sin(wind.tilt),
+    Math.cos(wind.tilt)*Math.sin(wind.az)).normalize();
+  arrows.forEach(a=>a.setDirection(wind.dir));
+}
+updateWindDir();
+const _w=new THREE.Vector3();
+function windAt(p,t,out){
+  const s=wind.speed;
+  out.set(
+    wind.dir.x*s + .12*s*Math.sin(t*1.3+p.y*.9+p.z*.4),
+    wind.dir.y*s + .06*s*Math.sin(t*1.1+p.x*.5),
+    wind.dir.z*s + .12*s*Math.cos(t*1.2+p.x*.7+p.y*.35));
+  return out;
+}
+
+/* ============ 楼层支撑面（洞口内直落地面） ============ */
+function supportY(x,z,y){
+  if(Math.abs(x)<VOID_HX && Math.abs(z)<VOID_HZ)return 0;
+  if(y>FLOOR_H*2)return FLOOR_H*2;
+  if(y>FLOOR_H)return FLOOR_H;
+  return 0;
+}
+
+/* ============ 颗粒系统（SoA 池 + 单点绘制） ============ */
+const pos=new Float32Array(MAX_P*3),col=new Float32Array(MAX_P*3);
+const vx=new Float32Array(MAX_P),vy=new Float32Array(MAX_P),vz=new Float32Array(MAX_P);
+const age=new Float32Array(MAX_P),life=new Float32Array(MAX_P),setAge=new Float32Array(MAX_P);
+const settled=new Uint8Array(MAX_P);
+let pCount=0,stealCursor=0,settledCount=0;
+const pGeo=new THREE.BufferGeometry();
+pGeo.setAttribute('position',new THREE.BufferAttribute(pos,3).setUsage(THREE.DynamicDrawUsage));
+pGeo.setAttribute('color',new THREE.BufferAttribute(col,3).setUsage(THREE.DynamicDrawUsage));
+const spriteC=document.createElement('canvas');spriteC.width=spriteC.height=64;
+const sg=spriteC.getContext('2d');const grad=sg.createRadialGradient(32,32,2,32,32,30);
+grad.addColorStop(0,'rgba(255,255,255,1)');grad.addColorStop(.4,'rgba(200,235,255,.8)');
+grad.addColorStop(1,'rgba(200,235,255,0)');sg.fillStyle=grad;sg.fillRect(0,0,64,64);
+const pMat=new THREE.PointsMaterial({size:.14,map:new THREE.CanvasTexture(spriteC),vertexColors:true,
+  transparent:true,depthWrite:false,sizeAttenuation:true});
+const points=new THREE.Points(pGeo,pMat);points.frustumCulled=false;scene.add(points);
+
+function emit(x,y,z,fx,fz){
+  let i;
+  if(pCount<MAX_P){i=pCount++;}
+  else{i=stealCursor++%MAX_P;if(settled[i])settledCount--;}
+  pos[i*3]=x;pos[i*3+1]=y;pos[i*3+2]=z;
+  vx[i]=fx*.35+(Math.random()-.5)*.25;
+  vy[i]=.08+Math.random()*.12;
+  vz[i]=fz*.35+(Math.random()-.5)*.25;
+  age[i]=0;setAge[i]=0;settled[i]=0;
+  life[i]=14+Math.random()*10;
+}
+function kill(i){
+  if(settled[i])settledCount--;
+  const l=--pCount;
+  if(i!==l){
+    pos[i*3]=pos[l*3];pos[i*3+1]=pos[l*3+1];pos[i*3+2]=pos[l*3+2];
+    col[i*3]=col[l*3];col[i*3+1]=col[l*3+1];col[i*3+2]=col[l*3+2];
+    vx[i]=vx[l];vy[i]=vy[l];vz[i]=vz[l];age[i]=age[l];life[i]=life[l];
+    setAge[i]=setAge[l];settled[i]=settled[l];
+  }
+}
+const RELAX=2.2, SETTLE_V=.12;
+function stepParticles(dt,t){
+  for(let i=0;i<pCount;i++){
+    age[i]+=dt;
+    if(settled[i]){
+      setAge[i]+=dt;
+      const f=Math.max(0,1-setAge[i]/10);
+      col[i*3]=.4*f;col[i*3+1]=.45*f;col[i*3+2]=.55*f;
+      if(setAge[i]>10){kill(i);i--;continue;}
+      continue;
+    }
+    windAt(_w0.set(pos[i*3],pos[i*3+1],pos[i*3+2]),t,_w);
+    vx[i]+=(_w.x-vx[i])*RELAX*dt;
+    vy[i]+=(_w.y-SETTLE_V-vy[i])*RELAX*dt;
+    vz[i]+=(_w.z-vz[i])*RELAX*dt;
+    let x=pos[i*3]+vx[i]*dt, y=pos[i*3+1]+vy[i]*dt, z=pos[i*3+2]+vz[i]*dt;
+    // 边界
+    if(x<-HALF_X+.1){x=-HALF_X+.1;vx[i]=0;}if(x>HALF_X-.1){x=HALF_X-.1;vx[i]=0;}
+    if(z<-HALF_Z+.1){z=-HALF_Z+.1;vz[i]=0;}if(z>HALF_Z-.1){z=HALF_Z-.1;vz[i]=0;}
+    if(y>H-.2){y=H-.2;vy[i]=0;}
+    const sup=supportY(x,z,y);
+    if(y<=sup){ // 落地：冻结，不再上升
+      y=sup;vx[i]=vy[i]=vz[i]=0;settled[i]=1;settledCount++;
+    }
+    pos[i*3]=x;pos[i*3+1]=y;pos[i*3+2]=z;
+    const young=Math.min(1,age[i]/3), fade=age[i]>life[i]-4?Math.max(.2,(life[i]-age[i])/4):1;
+    col[i*3]=(.75+.25*young)*fade;col[i*3+1]=.85*fade;col[i*3+2]=1*fade;
+    if(age[i]>life[i]){kill(i);i--;}
+  }
+  pGeo.setDrawRange(pCount);
+  pGeo.attributes.position.needsUpdate=true;
+  pGeo.attributes.color.needsUpdate=true;
+}
+const _w0=new THREE.Vector3();
+
+/* ============ 风场示踪粒子（不计入浓度） ============ */
+const N_TRACE=130,tPos=new Float32Array(N_TRACE*3);
+const tGeo=new THREE.BufferGeometry();
+tGeo.setAttribute('position',new THREE.BufferAttribute(tPos,3).setUsage(THREE.DynamicDrawUsage));
+const tMat=new THREE.PointsMaterial({size:.09,color:0x7fd0ff,transparent:true,opacity:.4,depthWrite:false});
+const tracers=new THREE.Points(tGeo,tMat);tracers.frustumCulled=false;scene.add(tracers);
+function respawnTracer(i){
+  const v=ventDefs[(Math.random()*ventDefs.length)|0];
+  tPos[i*3]=v[0]+(Math.random()-.5)*1.5;tPos[i*3+1]=H-.7-Math.random()*.5;tPos[i*3+2]=v[1]+(Math.random()-.5)*1;
+}
+for(let i=0;i<N_TRACE;i++)respawnTracer(i);
+function stepTracers(dt,t){
+  for(let i=0;i<N_TRACE;i++){
+    windAt(_w0.set(tPos[i*3],tPos[i*3+1],tPos[i*3+2]),t,_w);
+    tPos[i*3]+=_w.x*dt;tPos[i*3+1]+=_w.y*dt;tPos[i*3+2]+=_w.z*dt;
+    if(Math.abs(tPos[i*3])>HALF_X||Math.abs(tPos[i*3+2])>HALF_Z||tPos[i*3+1]<.05||tPos[i*3+1]>H)respawnTracer(i);
+  }
+  tGeo.attributes.position.needsUpdate=true;
+}
+
+/* ============ 人物 ============ */
+const shirtColors=[0xe0645a,0x4f9dd6,0x55b87a,0xd8a14a,0x9a7bd0,0xdc7aa6,0x6ec6c0];
+const persons=[];
+let mode='roam',targetPop=12;
+function makePersonMesh(){
+  const g=new THREE.Group();
+  const shirt=shirtColors[(Math.random()*shirtColors.length)|0];
+  const body=new THREE.Mesh(new THREE.CylinderGeometry(.21,.25,.95,10),
+    new THREE.MeshStandardMaterial({color:shirt,roughness:.8}));
+  body.position.y=.95;g.add(body);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.18,14,12),
+    new THREE.MeshStandardMaterial({color:0xf0c9a8,roughness:.7}));
+  head.position.y=1.62;g.add(head);
+  const legMat=new THREE.MeshStandardMaterial({color:0x2c3848,roughness:.8});
+  [-.1,.1].forEach(dx=>{const l=new THREE.Mesh(new THREE.BoxGeometry(.13,.7,.15),legMat);
+    l.position.set(dx,.35,0);g.add(l);});
+  scene.add(g);return g;
+}
+function randWalkPoint(floorY){
+  for(let k=0;k<40;k++){
+    const x=(Math.random()*2-1)*(HALF_X-1.5),z=(Math.random()*2-1)*(HALF_Z-1.5);
+    if(floorY>0&&Math.abs(x)<VOID_HX+.3&&Math.abs(z)<VOID_HZ+.3)continue;
+    return {x,z};
+  }
+  return {x:HALF_X-2,z:HALF_Z-2};
+}
+function spawnPerson(){
+  const group=makePersonMesh();
+  const p={group,exhale:0,walkPhase:0,alive:true,respawnT:0,state:'move',wp:0,
+    floorY:0,path:[],dwellT:0,speed:1+Math.random()*.35,face:0,fx:0,fz:1};
+  if(mode==='roam')initRoam(p);else initCluster(p,persons.length);
+  persons.push(p);
+}
+function initRoam(p){
+  p.floorY=Math.random()<.65?0:FLOOR_H;
+  const n=4+(Math.random()*2|0);p.path=[];
+  for(let i=0;i<n;i++){const q=randWalkPoint(p.floorY);q.dwell=1.5+Math.random()*2.5;p.path.push(q);}
+  p.exit={x:(Math.random()<.5?-1:1)*(HALF_X-1),z:(Math.random()*2-1)*(HALF_Z-1),dwell:0};
+  p.state='move';p.wp=0;p.alive=true;p.group.visible=true;
+  const q=p.path[0];p.group.position.set(q.x,p.floorY,q.z);
+}
+function initCluster(p,idx){
+  p.alive=true;p.group.visible=true;p.state='idle';
+  if(mode==='escalator'){
+    // 扶梯口（西侧一层扶梯下端），4 列 × 8 行网格，始终在建筑轮廓内
+    const gx=idx%4,gz=(idx/4|0);
+    p.group.position.set(-13.5+gx*.95,0,-9.5+gz*.95);
+    p.face=0; // 朝 +z，面向扶梯
+  }else{
+    // 中庭边缘（二层挑空洞口东护栏）
+    const z=-4+(targetPop>1?idx*(8/(targetPop-1)):4);
+    p.group.position.set(VOID_HX+.55,FLOOR_H,z+(Math.random()-.5)*.2);
+    p.face=-Math.PI/2; // 面朝洞口
+  }
+  p.group.rotation.y=p.face;
+  p.fx=Math.sin(p.face);p.fz=Math.cos(p.face);
+}
+function adjustPop(){
+  while(persons.length<targetPop)spawnPerson();
+  while(persons.length>targetPop){const p=persons.pop();scene.remove(p.group);}
+  if(mode!=='roam')persons.forEach((p,i)=>initCluster(p,i));
+}
+function stepPersons(dt,t){
+  for(const p of persons){
+    if(!p.alive){p.respawnT-=dt;if(p.respawnT<=0)initRoam(p);continue;}
+    const g=p.group;
+    if(mode==='roam'){
+      if(p.state==='dwell'){
+        p.dwellT-=dt;if(p.dwellT<=0){p.wp++;p.state='move';}
+      }else{
+        const tgt=p.wp<p.path.length?p.path[p.wp]:p.exit;
+        const dx=tgt.x-g.position.x,dz=tgt.z-g.position.z,d=Math.hypot(dx,dz);
+        if(d<.3){
+          if(p.wp<p.path.length){p.state='dwell';p.dwellT=tgt.dwell;}
+          else{p.alive=false;g.visible=false;p.respawnT=1+Math.random()*2.5;continue;}
+        }else{
+          const ux=dx/d,uz=dz/d,step=Math.min(d,p.speed*dt);
+          g.position.x+=ux*step;g.position.z+=uz*step;
+          p.face=Math.atan2(ux,uz);g.rotation.y=p.face;p.fx=ux;p.fz=uz;
+          p.walkPhase+=dt*9;g.position.y=p.floorY+Math.abs(Math.sin(p.walkPhase))*.04;
+        }
+      }
+    }else{
+      p.walkPhase+=dt*2;g.position.y=g.position.y; // 站立微晃
+      g.rotation.y=p.face+Math.sin(p.walkPhase)*.04;
+    }
+    // 呼气（站立/行走均持续释放）
+    p.exhale+=dt*9;
+    while(p.exhale>=1){p.exhale-=1;
+      emit(g.position.x+p.fx*.18,g.position.y+1.55,g.position.z+p.fz*.18,p.fx,p.fz);}
+  }
+}
+
+/* ============ 剖切浓度热力面 ============ */
+const planeGroup=new THREE.Group();scene.add(planeGroup);
+const heatCanvas=document.createElement('canvas');heatCanvas.width=NX;heatCanvas.height=NY;
+const hctx=heatCanvas.getContext('2d');
+const heatImg=hctx.createImageData(NX,NY);
+const heatTex=new THREE.CanvasTexture(heatCanvas);
+heatTex.minFilter=THREE.LinearFilter;
+const planeMesh=new THREE.Mesh(new THREE.PlaneGeometry(PLANE_W,PLANE_H),
+  new THREE.MeshBasicMaterial({map:heatTex,transparent:true,depthWrite:false,side:THREE.DoubleSide,opacity:.92}));
+planeMesh.renderOrder=4;planeGroup.add(planeMesh);
+// 边框
+const frm=new THREE.Mesh(new THREE.PlaneGeometry(PLANE_W,PLANE_H),
+  new THREE.MeshBasicMaterial({color:0x8fd0ff,wireframe:true,transparent:true,opacity:.5}));
+planeGroup.add(frm);
+const peakMark=new THREE.Mesh(new THREE.SphereGeometry(.22,16,12),
+  new THREE.MeshBasicMaterial({color:0xff4d3a}));
+peakMark.visible=false;scene.add(peakMark);
+const nVec=new THREE.Vector3(1,0,0),uVec=new THREE.Vector3(0,0,1),planeCenter=new THREE.Vector3();
+let planeAngle=30*Math.PI/180,planeOffset=0,dispMax=.5;
+const counts=new Uint32Array(NX*NY);
+function ramp(t){ // 蓝→青→绿→黄→红
+  const stops=[[0,[20,60,180]],[.25,[0,180,220]],[.5,[60,200,90]],[.75,[240,210,40]],[1,[235,60,40]]];
+  for(let k=1;k<stops.length;k++){
+    if(t<=stops[k][0]){
+      const a=stops[k-1],b=stops[k],f=(t-a[0])/(b[0]-a[0]);
+      return [a[1][0]+(b[1][0]-a[1][0])*f,a[1][1]+(b[1][1]-a[1][1])*f,a[1][2]+(b[1][2]-a[1][2])*f];
+    }
+  }
+  return stops[4][1];
+}
+function updatePlaneGeometry(){
+  nVec.set(Math.cos(planeAngle),0,Math.sin(planeAngle));
+  // 与 PlaneGeometry 局部 +X 轴（纹理 u 方向）保持一致，保证网格、纹理、峰值标记同坐标系
+  uVec.set(Math.sin(planeAngle),0,-Math.cos(planeAngle));
+  planeCenter.set(nVec.x*planeOffset,H/2,nVec.z*planeOffset);
+  planeMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),nVec);
+  frm.quaternion.copy(planeMesh.quaternion);
+  planeMesh.position.copy(planeCenter);frm.position.copy(planeCenter);
+  // 同步剖切平面
+  if(!clipFlip){clipPlane.normal.copy(nVec);clipPlane.constant=-planeOffset;}
+  else{clipPlane.normal.copy(nVec).negate();clipPlane.constant=planeOffset;}
+}
+updatePlaneGeometry();
+const cellVol=(PLANE_W/NX)*(PLANE_H/NY)*SLICE_THICK;
+const stAir=document.getElementById('stAir'),stSettle=document.getElementById('stSettle'),
+  stAvg=document.getElementById('stAvg'),stPeak=document.getElementById('stPeak'),stPos=document.getElementById('stPos');
+function updateConcentration(){
+  counts.fill(0);
+  const half=SLICE_THICK/2;
+  for(let i=0;i<pCount;i++){
+    if(settled[i])continue; // 仅统计悬浮颗粒
+    const x=pos[i*3],y=pos[i*3+1],z=pos[i*3+2];
+    const d=nVec.x*x+nVec.z*z-planeOffset;
+    if(Math.abs(d)>half)continue;
+    const su=(x-planeCenter.x)*uVec.x+(z-planeCenter.z)*uVec.z;
+    const c=((su+PLANE_W/2)/PLANE_W*NX)|0, r=NY-1-((y/PLANE_H*NY)|0);
+    if(c<0||c>=NX||r<0||r>=NY)continue;
+    counts[r*NX+c]++;
+  }
+  let total=0,peak=0,pi=0,validCells=0;
+  // 仅把落在建筑轮廓内的网格单元计入平均浓度的体积分母
+  for(let r=0;r<NY;r++){
+    const sy=((NY-1-r+.5)/NY)*PLANE_H;
+    for(let c=0;c<NX;c++){
+      const idx0=r*NX+c;total+=counts[idx0];
+      if(counts[idx0]>peak){peak=counts[idx0];pi=idx0;}
+      const su=((c+.5)/NX-.5)*PLANE_W;
+      const wx=planeCenter.x+uVec.x*su,wz=planeCenter.z+uVec.z*su;
+      if(Math.abs(wx)<=HALF_X&&Math.abs(wz)<=HALF_Z)validCells++;
+    }
+  }
+  const avg=total/(validCells*cellVol), peakC=peak/cellVol;
+  dispMax=Math.max(peakC,dispMax*.992,.05);
+  const d=heatImg.data;
+  for(let i=0;i<counts.length;i++){
+    const cc=counts[i]/cellVol,t=Math.min(1,cc/dispMax),o=i*4;
+    if(cc<=0){d[o+3]=0;continue;}
+    const rgb=ramp(t);
+    d[o]=rgb[0];d[o+1]=rgb[1];d[o+2]=rgb[2];d[o+3]=Math.round(40+215*t);
+  }
+  hctx.putImageData(heatImg,0,0);heatTex.needsUpdate=true;
+  // 峰值世界坐标
+  if(peak>0){
+    const pc=pi%NX,pr=(pi/NX)|0;
+    const su=((pc+.5)/NX-.5)*PLANE_W, sy=((NY-1-pr+.5)/NY)*PLANE_H;
+    const wx=planeCenter.x+uVec.x*su,wy=sy,wz=planeCenter.z+uVec.z*su;
+    peakMark.position.set(wx,wy,wz);peakMark.visible=true;
+    stPos.textContent=`x=${wx.toFixed(1)}, y=${wy.toFixed(1)}, z=${wz.toFixed(1)} m`;
+  }else{peakMark.visible=false;stPos.textContent='—';}
+  stAir.textContent=pCount-settledCount;
+  stSettle.textContent=settledCount;
+  stAvg.textContent=avg.toFixed(2)+' 颗/m³';
+  stPeak.textContent=peakC.toFixed(2)+' 颗/m³';
+}
+
+/* ============ UI 绑定 ============ */
+const $=id=>document.getElementById(id);
+function bindSlider(id,label,unit,fn,fmt){
+  const el=$(id);
+  const show=()=>{$(label).textContent=(fmt?fmt(el.value):el.value)+(unit||'');};
+  el.addEventListener('input',()=>{fn(parseFloat(el.value));show();});show();
+}
+bindSlider('spd','vSpd',' m/s',v=>wind.speed=v,v=>v.toFixed(2));
+bindSlider('az','vAz','°',v=>{wind.az=v*Math.PI/180;updateWindDir();});
+bindSlider('tilt','vTilt','°',v=>{wind.tilt=v*Math.PI/180;updateWindDir();});
+bindSlider('pop','vPop',' 人',v=>{targetPop=v;adjustPop();});
+bindSlider('pa','vPa','°',v=>{planeAngle=v*Math.PI/180;updatePlaneGeometry();});
+bindSlider('po','vPo',' m',v=>{planeOffset=v;updatePlaneGeometry();},v=>v.toFixed(1));
+$('modeSeg').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  mode=b.dataset.mode;
+  [...e.currentTarget.children].forEach(x=>x.classList.toggle('on',x===b));
+  clearParticles();
+  persons.forEach(p=>scene.remove(p.group));persons.length=0;adjustPop();
+});
+$('flip').addEventListener('click',()=>{clipFlip=!clipFlip;updatePlaneGeometry();});
+function clearParticles(){pCount=0;settledCount=0;pGeo.setDrawRange(0);counts.fill(0);
+  hctx.clearRect(0,0,NX,NY);heatTex.needsUpdate=true;peakMark.visible=false;}
+$('reset').addEventListener('click',clearParticles);
+let paused=false;
+$('pause').addEventListener('click',e=>{paused=!paused;e.target.textContent=paused?'继续':'暂停';});
+$('toggle').addEventListener('click',()=>$('panel').classList.toggle('hidden'));
+
+/* ============ 主循环 ============ */
+adjustPop();
+const clock=new THREE.Clock();
+let statAcc=0;
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
+  if(!paused){
+    stepPersons(dt,t);
+    stepParticles(dt,t);
+    stepTracers(dt,t);
+    statAcc+=dt;
+    if(statAcc>.2){statAcc=0;updateConcentration();}
+  }
+  renderer.render(scene,camera);
+}
+animate();
+})();
+</script>
+</body>
+</html>
