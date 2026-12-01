@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>选手走位避障演示 · Fabric.js</title>
+<style>
+  :root {
+    --bg: #0e1420;
+    --panel: #161f2f;
+    --panel2: #1d2940;
+    --line: #2b3a55;
+    --fg: #e6edf7;
+    --muted: #8fa3bf;
+    --accent: #4da3ff;
+    --detour: #ffb340;
+    --danger: #ff5d5d;
+    --ok: #3ddc97;
+    --grid: #1c2740;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg);
+    font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; }
+  .app { display: flex; gap: 16px; padding: 16px; align-items: flex-start; flex-wrap: wrap; }
+  .stage { background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 12px; }
+  .stage h2 { margin: 0 0 8px; font-size: 15px; font-weight: 600; color: var(--muted); }
+  .canvas-wrap { border-radius: 8px; overflow: hidden; }
+  .sidebar { width: 340px; display: flex; flex-direction: column; gap: 12px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .card h3 { margin: 0 0 10px; font-size: 13px; letter-spacing: .08em; color: var(--muted);
+    text-transform: uppercase; font-weight: 700; }
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  button { appearance: none; border: 1px solid var(--line); background: var(--panel2);
+    color: var(--fg); border-radius: 8px; padding: 9px 10px; font-size: 13px; cursor: pointer;
+    transition: background .15s, border-color .15s; }
+  button:hover { border-color: var(--accent); background: #243550; }
+  button.primary { background: #1f4e85; border-color: #2f6bb3; }
+  button.primary:hover { background: #27609f; }
+  .metric { display: flex; justify-content: space-between; align-items: baseline;
+    padding: 7px 0; border-bottom: 1px dashed #26344e; gap: 8px; }
+  .metric:last-child { border-bottom: none; }
+  .metric .k { color: var(--muted); font-size: 13px; }
+  .metric .v { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 15px; white-space: nowrap; }
+  .v.accent { color: var(--accent); }
+  .v.detour { color: var(--detour); }
+  .v.danger { color: var(--danger); }
+  .v.ok { color: var(--ok); }
+  .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .swatch { width: 18px; height: 4px; border-radius: 2px; display: inline-block; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 5px 6px; text-align: right; border-bottom: 1px solid #26344e; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  td.tag-detour { color: var(--detour); font-weight: 700; }
+  .hint { font-size: 12px; color: var(--muted); line-height: 1.7; }
+  .hint b { color: var(--fg); }
+  .scroll { max-height: 210px; overflow-y: auto; }
+  .status-line { font-size: 12px; padding: 6px 10px; border-radius: 8px; background: var(--panel2);
+    border: 1px solid var(--line); }
+  .status-line.warn { border-color: #7a5a20; color: var(--detour); }
+  .status-line.bad { border-color: #7a2b2b; color: var(--danger); }
+  .status-line.good { border-color: #25704f; color: var(--ok); }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="stage">
+    <h2>俯视战场（1 格 = 1 m，比例 20 px/m）· 拖动蓝色目标点实时重算路径</h2>
+    <div class="canvas-wrap">
+      <canvas id="c" width="1000" height="620"></canvas>
+    </div>
+  </div>
+
+  <div class="sidebar">
+    <div class="card">
+      <h3>对照布局</h3>
+      <div class="btns">
+        <button id="btn-behind" class="primary">① 目标：障碍正后方</button>
+        <button id="btn-side">② 目标：障碍侧方</button>
+        <button id="btn-play">▶ 开始行进</button>
+        <button id="btn-reset">⟲ 选手回起点</button>
+        <button id="btn-pause-obs">⏸ 暂停障碍</button>
+        <button id="btn-reset-world">重置全场</button>
+      </div>
+      <div class="hint" style="margin-top:10px">
+        先点 ① 观察路径<b>大幅绕行</b>，再点 ② 对比：绕行路程明显缩短、到达时间提前。<br>
+        点预设会<b>暂停并复位障碍</b>，保证两个布局在同一参照系下可比；点「恢复障碍」可看障碍平移、路径实时重算与移开后自动收直。也可直接在画布上<b>拖动目标点</b>。
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>实时读数</h3>
+      <div id="status" class="status-line">路径计算中…</div>
+      <div style="margin-top:8px">
+        <div class="metric"><span class="k">总路程 L</span><span class="v accent" id="m-len">–</span></div>
+        <div class="metric"><span class="k">直线距离 L₀</span><span class="v" id="m-straight">–</span></div>
+        <div class="metric"><span class="k">绕行增加路程 ΔL = L−L₀</span><span class="v detour" id="m-extra">–</span></div>
+        <div class="metric"><span class="k">绕行段长度（贴角边之和）</span><span class="v detour" id="m-detour">–</span></div>
+        <div class="metric"><span class="k">绕行拐点数量</span><span class="v" id="m-corners">–</span></div>
+        <div class="metric"><span class="k">预计到达时间 ETA = L / v</span><span class="v ok" id="m-eta">–</span></div>
+        <div class="metric"><span class="k">直连被障碍挡住的时长</span><span class="v danger" id="m-blocked">–</span></div>
+        <div class="sub" id="m-blocked-sub">按起→终直线恒速行进，解析求解 30 s 时域</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>路径分段（几何明细）</h3>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>段</th><th>类型</th><th>长度(m)</th><th>耗时(s)</th></tr></thead>
+          <tbody id="seg-table"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>图例</h3>
+      <div class="legend">
+        <span><i class="swatch" style="background:#4da3ff"></i>普通路径段</span>
+        <span><i class="swatch" style="background:#ffb340"></i>绕行段（贴障碍角）</span>
+        <span><i class="swatch" style="background:#ff5d5d"></i>直连线当前被压</span>
+        <span><i class="swatch" style="background:#3ddc97"></i>选手 / 目标</span>
+      </div>
+      <div class="hint" style="margin-top:8px">
+        虚线框 = 障碍按选手半径外扩的膨胀矩形（Minkowski 和），绕行拐点即其角点。<br>
+        选手速度 4.0 m/s；障碍 A 0.6 m/s 纵向平移，障碍 B 0.5 m/s 在下方横向平移。
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.0/fabric.min.js"></script>
+<script src="pathplanner.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
