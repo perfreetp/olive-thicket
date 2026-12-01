@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>水碓 · PixiJS 齿轮凸轮舂碓</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="title">
+      <h1>水碓 · 水力齿轮凸轮舂碓</h1>
+      <p>水流冲击水轮转动，经两级大小齿轮按齿数比反向减速，带动凸轮轴；凸轮轮廓抬升碓杆，顶点释放后碓杆自由落下砸向石臼——落点与凸轮相位严格对应。</p>
+    </div>
+    <div class="badges">
+      <span>齿数比啮合 · 反向转动</span>
+      <span>凸轮轮廓几何解算</span>
+      <span>转速可调 · 实时读数</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section id="stage-wrap" aria-label="水碓机构动画场景"></section>
+
+    <aside class="panel">
+      <section class="card controls">
+        <h2>水轮转速（可调）</h2>
+        <div class="rpm-row">
+          <input id="rpmSlider" type="range" min="0" max="120" step="1" value="42"
+                 aria-label="水轮转速设定，单位 rpm">
+          <div class="rpm-val"><b id="rpmSliderVal">42</b><span>rpm</span></div>
+        </div>
+        <div class="btn-row">
+          <button id="pauseBtn" class="btn primary" type="button">⏸ 暂停</button>
+          <button id="autoBtn" class="btn" type="button">▶ 自动缓慢加速</button>
+          <button id="resetBtn" class="btn ghost" type="button">↺ 复位</button>
+        </div>
+        <div class="chk-row">
+          <label><input type="checkbox" id="pitchChk" checked> 节圆与啮合点</label>
+          <label><input type="checkbox" id="labelsChk" checked> 场景标注</label>
+          <button id="soundBtn" class="btn tiny" type="button">音效：关</button>
+        </div>
+      </section>
+
+      <section class="card readouts">
+        <h2>实时读数</h2>
+        <div class="gauge">
+          <div class="gauge-label">水轮转速 <span class="tag">O1 轴 · G1 20T</span></div>
+          <div class="gauge-val"><span id="rWheel">0.0</span><em>rpm</em></div>
+        </div>
+        <div class="gauge">
+          <div class="gauge-label">凸轮轴转速 <span class="tag">O3 轴 · G4 48T · 总减速 6:1</span></div>
+          <div class="gauge-val"><span id="rCam">0.00</span><em>rpm</em></div>
+        </div>
+        <div class="gauge force">
+          <div class="gauge-label">碓杆冲击力 <span class="tag">单次峰值 <b id="rPeak">0.0</b> kN</span></div>
+          <div class="gauge-val"><span id="rForce">0.0</span><em>kN</em></div>
+          <div class="bar"><i id="forceBar"></i></div>
+        </div>
+        <div class="stat-grid">
+          <div><span>打击频率</span><b id="rRate">0.0</b><em>次/分</em></div>
+          <div><span>平均冲击功率</span><b id="rPower">0</b><em>W</em></div>
+          <div><span>累计打击</span><b id="rStrikes">0</b><em>次</em></div>
+        </div>
+      </section>
+
+      <section class="card phase-card">
+        <h2>凸轮相位 ↔ 碓杆状态</h2>
+        <canvas id="phaseStrip" width="640" height="96" aria-label="凸轮相位曲线"></canvas>
+        <div class="phase-meta">
+          <span>凸轮相位 <b id="phaseDeg">0°</b></span>
+          <span id="phaseState">基圆停歇</span>
+        </div>
+      </section>
+
+      <section class="card train">
+        <h2>传动链与几何关系</h2>
+        <ol class="chain">
+          <li><b>水轮轴 O1</b> ↻ 顺时针
+            <small>水轮 R=150，16 块桨板；同轴 G1 z=20，节圆 r=60</small></li>
+          <li class="mesh">⇄ 外啮合①（啮合点 P1）：转向相反，ω₂ = −(20/40)·ωw</li>
+          <li><b>中间轴 O2</b> ↺ 逆时针
+            <small>G2 z=40（r=120）与 G3 z=16（r=48）刚性同轴</small></li>
+          <li class="mesh">⇄ 外啮合②（啮合点 P2）：再次反向，ωc = −(16/48)·ω₂ = +ωw/6</li>
+          <li><b>凸轮轴 O3</b> ↻ 顺时针
+            <small>G4 z=48（r=144）与凸轮同轴；凸轮每转一圈抬碓一次</small></li>
+        </ol>
+        <p class="note">
+          凸轮轮廓由碓杆几何反解：升程采用摆线曲线（两端零速），最大抬角 0.30 rad，
+          对应碓头升高约 89 px；相位 2.40 rad 处为红色释放边，碓杆以零初速脱离凸轮，
+          按重力摆自由落下 0.275 s 砸中石臼（冲击峰约 19.7 kN，碓头速度约 3.05 m/s）。
+          拖动滑块或开启「自动缓慢加速」：抬起频率随转速升高（6 → 20 rpm 凸轮轴），
+          但落碓点始终是石臼中心，单次冲击力不变——变的只是节拍。
+        </p>
+      </section>
+    </aside>
+  </main>
+
+  <script src="vendor/pixi.min.js"></script>
+  <script src="js/mechanics.js"></script>
+  <script src="js/scene.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
