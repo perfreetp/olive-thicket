@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='19' r='11' fill='%23e64b3c'/%3E%3Cpath d='M16 9c0-3 2-5 5-5-.3 3-2 5-5 5z' fill='%2357a83f'/%3E%3Cpath d='M16 10V5' stroke='%236e4a2a' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <title>水果分选滚道 · PixiJS 三档分级仿真</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="13" r="8" fill="#e64b3c"/><path d="M12 5c0-2 1.5-3 3.5-3-.2 2-1.4 3.2-3.5 3z" fill="#57a83f"/><path d="M12 5.2V3" stroke="#6e4a2a" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </span>
+      <div>
+        <h1>水果分选滚道 <span class="dot">·</span> PixiJS 三档分级</h1>
+        <p>横径分档 · 差速滚动 · 横径判碰让行 · 中段间隙落口 · 实时计数</p>
+      </div>
+    </div>
+    <div class="status-pill" id="status-pill">
+      <span class="status-dot" id="status-dot"></span>
+      <span id="status-text">运行中</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="card stage-card">
+      <div id="stage-wrap" aria-label="水果分选滚道仿真画面"></div>
+      <div class="stage-foot">
+        <span class="hint-key">操作</span>
+        拖动右侧「输送速度」滑块观察：<b>高速</b>果子追尾挤簇、互相让位；<b>低速</b>间距拉开、依次落口。
+        点击任意果子查看横径、单果重与所在料口。
+      </div>
+    </section>
+
+    <aside class="side">
+      <section class="card ctrl-card">
+        <div class="card-title">输送速度</div>
+        <div class="slider-row">
+          <input id="speed" type="range" min="0" max="100" value="42" step="1" aria-label="输送速度" />
+          <div class="speed-readout">
+            <span id="speed-val">119</span><em>px/s</em>
+            <b id="speed-tag" class="tag-mid">中速</b>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="btn-pause" class="btn btn-primary" type="button">暂停</button>
+          <button id="btn-reset" class="btn" type="button">重置混流布局</button>
+          <button id="btn-add" class="btn" type="button">加一个果子</button>
+        </div>
+      </section>
+
+      <section class="card legend-card">
+        <div class="card-title">果径三档（横径越大滚得越快）</div>
+        <ul class="tier-list" id="tier-list"></ul>
+      </section>
+
+      <section class="card count-card">
+        <div class="card-title">料口计数 <span class="live-flag">LIVE</span></div>
+        <div class="count-list" id="count-list"></div>
+        <div class="count-total">已分选合计 <b id="count-total">0</b> 个</div>
+      </section>
+
+      <section class="card inspect-card" id="inspect-card">
+        <div class="card-title">果子档案</div>
+        <div class="inspect-empty" id="inspect-empty">
+          <svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 3"/><path d="M15 9l-6 6M9 9l6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <p>点击画面中的任一果子<br/>显示它的横径、单果重与当前料口</p>
+        </div>
+        <dl class="inspect-detail" id="inspect-detail" hidden>
+          <div class="inspect-head">
+            <span class="fruit-badge" id="in-badge"></span>
+            <div>
+              <div class="inspect-id" id="in-id">果子 #0</div>
+              <div class="inspect-tier" id="in-tier">小果</div>
+            </div>
+          </div>
+          <div class="inspect-grid">
+            <div><dt>横径</dt><dd id="in-mm">60 mm</dd></div>
+            <div><dt>画面直径</dt><dd id="in-px">36 px</dd></div>
+            <div><dt>单果重</dt><dd id="in-weight">114 g</dd></div>
+            <div><dt>当前状态</dt><dd id="in-state">滚道上</dd></div>
+          </div>
+          <div class="inspect-port">
+            <dt>当前所在料口</dt>
+            <dd id="in-port">—</dd>
+          </div>
+        </dl>
+      </section>
+    </aside>
+  </main>
+
+  <script src="vendor/pixi.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/sim.js"></script>
+  <script src="js/view.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
