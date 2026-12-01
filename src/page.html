@@ -1,0 +1,302 @@
+<title>一模四腔浇注充填顺序模拟 · PixiJS</title>
+<style>
+  :root{
+    --bg:#070b14; --panel:rgba(12,19,33,.90); --panel-solid:#0c1321;
+    --border:rgba(99,128,184,.30); --border-strong:rgba(120,150,210,.5);
+    --fg:#e7eefc; --muted:#93a4c8; --faint:#64749b;
+    --accent:#ff8a1e; --cyan:#22d3ee; --ok:#34d399; --warn:#fbbf24; --bad:#fb7185;
+    --shadow:0 14px 44px rgba(0,0,0,.5);
+    --radius:14px;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; height:100%; overflow:hidden; background:var(--bg); color:var(--fg);
+    font-family:"Segoe UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",system-ui,sans-serif;
+    color-scheme:dark; -webkit-font-smoothing:antialiased; }
+  button{ font-family:inherit; }
+  #app{ position:fixed; inset:0; overflow:hidden; }
+  #stage{ position:absolute; inset:0; }
+  #stage canvas{ display:block; }
+
+  /* ---------- 顶栏 ---------- */
+  .topbar{ position:absolute; top:12px; left:14px; right:14px; z-index:12;
+    display:flex; align-items:flex-start; justify-content:space-between; gap:12px; pointer-events:none; }
+  .brand{ display:flex; align-items:center; gap:12px; pointer-events:auto;
+    background:var(--panel); border:1px solid var(--border); border-radius:var(--radius);
+    padding:10px 16px 10px 12px; box-shadow:var(--shadow); backdrop-filter:blur(12px); max-width:min(640px,62vw); }
+  .brand-icon{ width:42px; height:42px; flex:0 0 auto; border-radius:11px; display:grid; place-items:center;
+    background:linear-gradient(145deg,rgba(34,211,238,.18),rgba(255,138,30,.16)); border:1px solid var(--border-strong); }
+  .brand-icon svg{ width:28px; height:28px; }
+  .brand h1{ margin:0; font-size:17px; letter-spacing:.4px; font-weight:800; white-space:nowrap; }
+  .brand p{ margin:3px 0 0; font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .btn{ pointer-events:auto; cursor:pointer; border:1px solid var(--border-strong); border-radius:10px;
+    background:rgba(20,30,52,.92); color:var(--fg); font-size:13px; font-weight:700; padding:9px 14px;
+    transition:transform .12s ease, background .15s ease, border-color .15s ease, box-shadow .15s ease; }
+  .btn:hover{ background:rgba(34,48,80,.95); border-color:var(--cyan); }
+  .btn:active{ transform:translateY(1px) scale(.99); }
+  .btn.ghost{ display:inline-flex; align-items:center; gap:7px; background:var(--panel); backdrop-filter:blur(12px);
+    box-shadow:var(--shadow); white-space:nowrap; }
+  .btn.ghost svg{ width:15px; height:15px; }
+
+  /* ---------- 面板通用 ---------- */
+  .panel{ position:absolute; z-index:10; background:var(--panel); border:1px solid var(--border);
+    border-radius:var(--radius); box-shadow:var(--shadow); backdrop-filter:blur(14px);
+    display:flex; flex-direction:column; overflow:hidden; }
+  .panel-head{ display:flex; align-items:center; justify-content:space-between; gap:8px;
+    padding:12px 14px 10px; border-bottom:1px solid rgba(99,128,184,.18); flex:0 0 auto; }
+  .panel-head h2{ margin:0; font-size:13.5px; font-weight:800; letter-spacing:1.2px; color:#dce7ff;
+    display:flex; align-items:center; gap:8px; }
+  .panel-head h2::before{ content:""; width:4px; height:15px; border-radius:2px;
+    background:linear-gradient(180deg,var(--accent),#ff5a1f); box-shadow:0 0 8px rgba(255,138,30,.7); }
+  #panel-hud .panel-head h2::before{ background:linear-gradient(180deg,var(--cyan),#0ea5e9); box-shadow:0 0 8px rgba(34,211,238,.7); }
+  .collapse-btn{ width:24px; height:24px; border-radius:7px; border:1px solid var(--border);
+    background:rgba(255,255,255,.04); color:var(--muted); font-size:15px; line-height:1; cursor:pointer; padding:0; }
+  .collapse-btn:hover{ color:var(--fg); border-color:var(--border-strong); }
+  .panel-body{ padding:12px 14px 14px; overflow-y:auto; overscroll-behavior:contain; min-height:0; flex:1 1 auto; }
+  .panel-body::-webkit-scrollbar{ width:8px; }
+  .panel-body::-webkit-scrollbar-thumb{ background:rgba(120,150,210,.28); border-radius:8px; }
+  .panel-footer{ flex:0 0 auto; padding:10px 14px 12px; border-top:1px solid rgba(99,128,184,.18);
+    background:linear-gradient(180deg,rgba(10,17,32,.30),rgba(8,13,24,.75)); }
+  .panel.collapsed .panel-body, .panel.collapsed .panel-footer{ display:none; }
+  .canvas-hint{ position:absolute; bottom:12px; left:50%; transform:translateX(-50%); z-index:9; pointer-events:none;
+    font-size:11.5px; color:var(--muted); background:var(--panel); border:1px solid var(--border);
+    padding:7px 16px; border-radius:999px; backdrop-filter:blur(10px); white-space:nowrap; box-shadow:var(--shadow); }
+  .panel-left{ left:14px; top:76px; width:338px; max-height:calc(100vh - 92px); }
+  .panel-right{ right:14px; top:76px; width:346px; max-height:calc(100vh - 92px); }
+
+  /* ---------- 浇口滑块行 ---------- */
+  .gate-list{ display:flex; flex-direction:column; gap:8px; }
+  .gate-row{ border:1px solid rgba(99,128,184,.22); border-radius:12px; padding:8px 10px 7px;
+    background:linear-gradient(160deg,rgba(255,255,255,.035),rgba(255,255,255,.012));
+    border-left:3px solid var(--gc); transition:border-color .15s, box-shadow .15s, background .15s; }
+  .gate-row.selected{ border-color:var(--cyan); box-shadow:0 0 0 1px rgba(34,211,238,.45), 0 6px 22px rgba(34,211,238,.12);
+    background:linear-gradient(160deg,rgba(34,211,238,.09),rgba(255,255,255,.02)); }
+  .gr-head{ display:flex; align-items:center; gap:8px; }
+  .gr-name{ font-size:13.5px; font-weight:800; display:inline-flex; align-items:center; gap:7px; }
+  .gr-dot{ width:10px; height:10px; border-radius:50%; background:var(--gc); box-shadow:0 0 8px var(--gc); display:inline-block; }
+  .gr-rank{ margin-left:auto; font-size:11.5px; font-weight:800; min-width:34px; text-align:center;
+    padding:2px 7px; border-radius:999px; background:#334155; color:#e2e8f0; transition:background .2s; }
+  .gr-a{ font-size:11.5px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .gr-a b{ font-size:14px; color:var(--fg); }
+  .gr-slider{ width:100%; margin:5px 0 3px; height:18px; appearance:none; -webkit-appearance:none; background:transparent; cursor:pointer; }
+  .gr-slider::-webkit-slider-runnable-track{ height:6px; border-radius:4px;
+    background:linear-gradient(90deg, color-mix(in srgb,var(--gc) 55%, #1b2740), #1b2740); border:1px solid rgba(120,150,210,.25); }
+  .gr-slider::-moz-range-track{ height:6px; border-radius:4px; background:#1b2740; border:1px solid rgba(120,150,210,.25); }
+  .gr-slider::-webkit-slider-thumb{ -webkit-appearance:none; width:16px; height:16px; margin-top:-6px; border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#fff,var(--gc) 70%); border:2px solid #0a1120;
+    box-shadow:0 0 0 3px color-mix(in srgb,var(--gc) 28%, transparent), 0 2px 8px rgba(0,0,0,.5); }
+  .gr-slider::-moz-range-thumb{ width:14px; height:14px; border-radius:50%; background:var(--gc);
+    border:2px solid #0a1120; box-shadow:0 0 0 3px rgba(255,255,255,.08); }
+  .gr-meta{ display:flex; flex-wrap:wrap; gap:3px 10px; font-size:10.5px; color:var(--faint); font-variant-numeric:tabular-nums; }
+  .gr-meta b{ color:#b9c8ea; font-weight:700; }
+  .gr-state{ display:flex; justify-content:space-between; margin-top:4px; font-size:11px; font-weight:700; color:var(--muted); }
+  .bar{ height:5px; border-radius:4px; background:rgba(120,150,210,.16); margin-top:3px; overflow:hidden; }
+  .bar i{ display:block; height:100%; width:0%; border-radius:4px; background:var(--accent);
+    transition:width .08s linear, background .2s; box-shadow:0 0 8px currentColor; }
+  .bar.slim{ height:4px; margin-top:5px; }
+
+  /* ---------- 顺序 chips ---------- */
+  .order-box{ margin-top:10px; padding:8px 10px; border-radius:12px; border:1px dashed rgba(120,150,210,.35); background:rgba(10,17,32,.5); }
+  .order-title{ font-size:11.5px; color:var(--muted); font-weight:700; letter-spacing:.5px; margin-bottom:6px; }
+  .order-chips{ display:flex; flex-wrap:wrap; align-items:center; gap:5px; }
+  .chip{ display:inline-flex; align-items:center; gap:5px; cursor:pointer; border-radius:999px; padding:4px 10px 4px 5px;
+    border:1px solid color-mix(in srgb,var(--rc) 55%, transparent); background:color-mix(in srgb,var(--rc) 14%, transparent);
+    color:var(--fg); font-size:12px; font-weight:700; transition:transform .12s, box-shadow .15s; }
+  .chip:hover{ transform:translateY(-1px); box-shadow:0 4px 14px color-mix(in srgb,var(--rc) 35%, transparent); }
+  .chip b{ display:inline-grid; place-items:center; min-width:22px; height:20px; padding:0 5px; border-radius:999px;
+    background:var(--rc); color:#08101f; font-size:11px; font-weight:800; }
+  .chip span{ color:var(--muted); font-size:11px; font-variant-numeric:tabular-nums; }
+  .chip-arrow{ color:var(--faint); font-size:13px; font-weight:800; }
+
+  /* ---------- 动作区 ---------- */
+  .sim-actions{ display:flex; gap:8px; }
+  .btn.primary{ flex:1; display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    font-size:15px; padding:12px 14px; border:none; border-radius:12px; color:#1a0e02;
+    background:linear-gradient(135deg,#ffc24b,#ff8a1e 55%,#f45d0c);
+    box-shadow:0 8px 24px rgba(255,122,16,.35), inset 0 1px 0 rgba(255,255,255,.5); font-weight:800; letter-spacing:1px; }
+  .btn.primary:hover{ filter:brightness(1.07); box-shadow:0 10px 30px rgba(255,122,16,.5); }
+  .btn.square{ width:46px; padding:0; font-size:17px; border-radius:12px; }
+  .speed-row{ display:flex; align-items:center; justify-content:space-between; margin-top:9px; font-size:12px; color:var(--muted); font-weight:700; }
+  .seg{ display:inline-flex; border:1px solid var(--border); border-radius:9px; overflow:hidden; }
+  .seg button{ border:none; background:rgba(255,255,255,.03); color:var(--muted); font-size:12px; font-weight:700;
+    padding:6px 11px; cursor:pointer; }
+  .seg button + button{ border-left:1px solid var(--border); }
+  .seg button.on{ background:rgba(34,211,238,.18); color:#a5f3fc; }
+  .clock-box{ margin-top:10px; padding:9px 11px; border-radius:12px; background:rgba(7,12,22,.6); border:1px solid rgba(99,128,184,.2); }
+  .clock-line{ display:flex; justify-content:space-between; font-size:12px; color:var(--muted); font-weight:700; }
+  .clock-line b{ color:var(--cyan); font-variant-numeric:tabular-nums; font-size:13px; }
+  .track{ height:7px; border-radius:5px; background:rgba(120,150,210,.15); margin-top:7px; overflow:hidden; }
+  #clock-fill{ display:block; height:100%; width:0%; border-radius:5px;
+    background:linear-gradient(90deg,#22d3ee,#ffb454,#ff7a1a); transition:width .08s linear; }
+  .verdict{ margin-top:7px; font-size:11.5px; line-height:1.5; color:var(--muted); }
+  .verdict.running{ color:#ffd9a8; }
+  .verdict.done{ color:#cdd9f5; }
+  .tips{ display:none; margin:9px 0 0; font-size:11px; color:var(--faint); line-height:1.55; }
+
+  /* ---------- 右侧 HUD ---------- */
+  .longest-box{ display:flex; align-items:baseline; gap:8px; padding:10px 12px; border-radius:12px;
+    background:linear-gradient(135deg,rgba(34,211,238,.10),rgba(99,128,184,.06)); border:1px solid rgba(34,211,238,.3); margin-bottom:10px; }
+  .longest-label{ font-size:12px; color:var(--muted); font-weight:700; }
+  #hud-longest{ font-size:21px; font-weight:800; color:var(--cyan); font-variant-numeric:tabular-nums; letter-spacing:.5px; }
+  .longest-cav{ font-size:11.5px; color:var(--bad); font-weight:800; }
+  .hud-rows{ display:flex; flex-direction:column; gap:8px; }
+  .hud-row{ display:flex; gap:10px; align-items:stretch; padding:9px 10px; border-radius:12px; cursor:pointer;
+    border:1px solid rgba(99,128,184,.22); background:rgba(255,255,255,.025); transition:border-color .15s, background .15s; }
+  .hud-row:hover{ border-color:var(--gc); background:rgba(255,255,255,.05); }
+  .hud-rank{ flex:0 0 auto; align-self:center; display:grid; place-items:center; min-width:34px; height:26px;
+    padding:0 7px; border-radius:999px; font-size:12.5px; font-weight:800; background:#334155; color:#08101f; }
+  .hud-main{ min-width:0; flex:1; }
+  .hud-name{ font-size:13px; font-weight:800; display:flex; justify-content:space-between; gap:8px; align-items:center; }
+  .hud-name em{ font-style:normal; font-size:11px; font-weight:800; white-space:nowrap; }
+  .hud-nums{ font-size:11px; color:var(--faint); margin-top:3px; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .hud-nums b{ color:#b9c8ea; font-weight:700; }
+  .hud-note{ margin:10px 2px 0; font-size:10.5px; line-height:1.6; color:var(--faint); }
+
+  /* ---------- 路径卡片 ---------- */
+  .path-card{ position:absolute; z-index:15; width:312px; max-width:calc(100vw - 20px);
+    background:var(--panel); border:1px solid rgba(34,211,238,.55); border-radius:14px; box-shadow:0 18px 50px rgba(0,0,0,.6), 0 0 0 1px rgba(34,211,238,.15);
+    backdrop-filter:blur(16px); padding:13px 14px 14px; }
+  .path-card[hidden]{ display:none; }
+  .path-card-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:9px; }
+  .path-card-head b{ font-size:14px; font-weight:800; color:#a5f3fc; letter-spacing:.5px; }
+  .pc-close{ width:26px; height:26px; border-radius:8px; border:1px solid var(--border); background:rgba(255,255,255,.04);
+    color:var(--muted); font-size:16px; cursor:pointer; line-height:1; }
+  .pc-close:hover{ color:#fff; border-color:var(--bad); }
+  .pc-route{ display:flex; flex-wrap:wrap; align-items:center; gap:5px; font-size:11px; color:var(--muted);
+    background:rgba(7,12,22,.55); border:1px solid rgba(99,128,184,.2); border-radius:10px; padding:8px 9px; line-height:1.5; }
+  .pc-route i{ color:var(--cyan); font-style:normal; font-weight:800; }
+  .pc-seg b{ color:var(--fg); }
+  .pc-table{ width:100%; border-collapse:collapse; margin-top:9px; font-size:12px; }
+  .pc-table td{ padding:5px 2px; border-bottom:1px dashed rgba(99,128,184,.2); color:var(--muted); }
+  .pc-table td:last-child{ text-align:right; color:var(--fg); font-variant-numeric:tabular-nums; }
+  .pc-table tr:last-child td{ border-bottom:none; }
+
+  .fatal{ position:absolute; z-index:50; left:50%; top:50%; transform:translate(-50%,-50%); max-width:420px;
+    background:#2a1218; border:1px solid var(--bad); color:#fecdd3; padding:18px 22px; border-radius:12px; font-size:14px; line-height:1.6; }
+
+  /* ---------- 响应式 ---------- */
+  @media (max-width:980px){
+    .brand{ max-width:calc(100vw - 110px); padding:8px 12px 8px 10px; }
+    .brand h1{ font-size:14.5px; white-space:normal; }
+    .brand p{ display:none; }
+    .brand-icon{ width:36px; height:36px; }
+    .btn.ghost span.lbl{ display:none; }
+    .canvas-hint{ display:none; }
+    .panel-left{ left:10px; right:10px; top:auto; bottom:10px; width:auto; max-height:56vh; }
+    .panel-right{ left:10px; right:10px; top:64px; width:auto; max-height:26vh; }
+    .panel-body{ padding:10px 12px 12px; }
+    .panel-footer{ padding:8px 12px 10px; }
+    .gate-list{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .gate-row{ padding:8px 9px; }
+    .gr-meta{ gap:2px 8px; }
+    .hud-nums{ white-space:normal; }
+    .path-card{ width:calc(100vw - 20px); }
+    .tips{ display:block; }
+  }
+  @media (max-width:560px){
+    .gate-list{ grid-template-columns:1fr; }
+    .panel-right{ max-height:23vh; }
+  }
+</style>
+
+<div id="app">
+  <div id="stage"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M24 6v14" stroke="#22d3ee" stroke-width="3.4" stroke-linecap="round"/>
+          <circle cx="24" cy="22" r="3.4" fill="#ff8a1e"/>
+          <path d="M24 22H10v10M24 22h14v10M24 22v12" stroke="#ffb454" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect x="4" y="32" width="12" height="9" rx="2.5" stroke="#38bdf8" stroke-width="2.4"/>
+          <rect x="32" y="32" width="12" height="9" rx="2.5" stroke="#a78bfa" stroke-width="2.4"/>
+          <rect x="18" y="34" width="12" height="9" rx="2.5" stroke="#34d399" stroke-width="2.4"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>一模四腔 · 浇注充填顺序模拟</h1>
+        <p>主流道分出四条分支 → 四个型腔 ｜ 到达顺序按 R = 流程长度 L ÷ 浇口截面 A 计算</p>
+      </div>
+    </div>
+    <button id="btn-view-reset" class="btn ghost" type="button" title="将整套浇注系统重新取景">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V5a2 2 0 0 1 2-2h4M21 9V5a2 2 0 0 0-2-2h-4M3 15v4a2 2 0 0 0 2 2h4M21 15v4a2 2 0 0 1-2 2h-4"/></svg>
+      <span class="lbl">复位视图</span>
+    </button>
+  </header>
+
+  <aside class="panel panel-left" id="panel-controls">
+    <div class="panel-head">
+      <h2>浇口截面调节</h2>
+      <button class="collapse-btn" data-collapse="panel-controls" type="button" aria-label="收起面板">−</button>
+    </div>
+    <div class="panel-body">
+      <div id="gate-list" class="gate-list"></div>
+      <div class="order-box">
+        <div class="order-title">预测到达顺序（R = L / A 升序，点击可定位型腔）</div>
+        <div id="order-chips" class="order-chips"></div>
+      </div>
+    </div>
+    <div class="panel-footer">
+      <div class="sim-actions">
+        <button id="btn-fill" class="btn primary" type="button">
+          <span aria-hidden="true">▶</span><span id="btn-fill-label">开始充填</span>
+        </button>
+        <button id="btn-pause" class="btn square" type="button" title="暂停 / 继续（空格）">⏸</button>
+        <button id="btn-reset" class="btn square" type="button" title="复位模拟">↺</button>
+      </div>
+      <div class="speed-row" id="speed-row">
+        <span>动画速度</span>
+        <div class="seg">
+          <button data-speed="0.5" type="button">0.5×</button>
+          <button data-speed="1" class="on" type="button">1×</button>
+          <button data-speed="2" type="button">2×</button>
+        </div>
+      </div>
+      <div class="clock-box">
+        <div class="clock-line"><span>注射时钟</span><b id="clock-text">0.00 / 5.50 s</b></div>
+        <div class="track"><i id="clock-fill"></i></div>
+        <div id="verdict" class="verdict">就绪：拖动浇口滑块改变截面 A，四条分支的到达顺序会实时重排；按「开始充填」观看熔体依次到达。</div>
+      </div>
+      <p class="tips">操作：滚轮 / 双指缩放画布，左键拖拽平移；点击任意型腔可高亮「主流道 → 该型腔」的完整路径并显示流程长度。</p>
+    </div>
+  </aside>
+
+  <aside class="panel panel-right" id="panel-hud">
+    <div class="panel-head">
+      <h2>角落监测 · 到达时刻 / 最长流程</h2>
+      <button class="collapse-btn" data-collapse="panel-hud" type="button" aria-label="收起面板">−</button>
+    </div>
+    <div class="panel-body">
+      <div class="longest-box">
+        <span class="longest-label">最长流程</span>
+        <b id="hud-longest">—</b>
+        <span id="hud-longest-cav" class="longest-cav"></span>
+      </div>
+      <div id="hud-rows" class="hud-rows"></div>
+      <p class="hud-note">说明：R = 分支流程长度 L ÷ 浇口截面积 A，R 越小流动阻力越低、到达越早；到达时刻 τ = 主流道预充 0.60 s + 0.030 × R（统一时间标定，顺序严格由几何比例决定）。本轮注射窗口 5.50 s。</p>
+    </div>
+  </aside>
+
+  <div id="path-card" class="path-card" hidden>
+    <div class="path-card-head">
+      <b id="pc-title">型腔路径</b>
+      <button id="pc-close" class="pc-close" type="button" aria-label="关闭路径卡片">×</button>
+    </div>
+    <div id="pc-body" class="path-card-body"></div>
+  </div>
+
+  <div class="canvas-hint">滚轮缩放 · 拖拽平移 · 点击型腔高亮完整路径</div>
+
+  <div id="fatal" class="fatal" hidden></div>
+</div>
+
+<script>
+/*__PIXI_LIB__*/
+</script>
+<script>window.pixi_js = window.PIXI;</script>
+<script>
+/*__VIEWPORT_LIB__*/
+</script>
+<script>
+/*__APP_JS__*/
+</script>
