@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>墨梅 · 分形生长动画（Babylon.js）</title>
+<style>
+  :root{
+    --paper:#f1e8d4;
+    --paper-2:#e9dfc6;
+    --ink:#241d13;
+    --ink-2:#3a3122;
+    --ink-soft:#6d6049;
+    --seal:#a43c2e;
+    --panel:rgba(247,241,228,.88);
+    --line:rgba(36,29,19,.28);
+    --kai:"KaiTi","STKaiti","Kaiti SC","SimKai","Noto Serif SC","Songti SC","STSong",serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;margin:0;overflow:hidden;background:var(--paper);}
+  body{
+    font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+    color:var(--ink);
+    -webkit-font-smoothing:antialiased;
+    overscroll-behavior:none;
+  }
+  #stage{position:fixed;inset:0;}
+  #renderCanvas{display:block;width:100%;height:100%;touch-action:none;outline:none;cursor:crosshair;}
+
+  /* ---------- 覆盖层 ---------- */
+  .ui{position:fixed;inset:0;pointer-events:none;z-index:10;}
+  .ui .clickable{pointer-events:auto;}
+
+  .title{position:absolute;top:22px;left:28px;user-select:none;}
+  .title h1{
+    margin:0;font-family:var(--kai);font-weight:700;
+    font-size:clamp(30px,4.2vw,46px);letter-spacing:.22em;
+    color:var(--ink);line-height:1.1;
+    text-shadow:0 1px 0 rgba(255,250,238,.6);
+  }
+  .title .sub{
+    margin-top:8px;font-size:12px;letter-spacing:.34em;color:var(--ink-soft);
+    font-family:var(--kai);
+  }
+  .title .sub b{font-family:Georgia,"Times New Roman",serif;letter-spacing:.12em;font-weight:600;}
+
+  /* ---------- 角落实录 HUD ---------- */
+  .hud{
+    position:absolute;top:20px;right:22px;width:224px;
+    background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    padding:12px 16px 14px;
+    box-shadow:0 8px 28px rgba(64,48,22,.14);
+    backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);
+    user-select:none;
+  }
+  .hud-title{
+    font-family:var(--kai);font-size:14px;letter-spacing:.42em;color:var(--ink-2);
+    text-align:center;padding-bottom:8px;margin-bottom:6px;border-bottom:1px solid rgba(36,29,19,.16);
+  }
+  .stat{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:5px 0;}
+  .stat-label{font-size:13px;color:var(--ink-soft);letter-spacing:.14em;white-space:nowrap;}
+  .stat-value{font-family:Georgia,"Times New Roman",serif;color:var(--ink);white-space:nowrap;}
+  .stat-value b{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;}
+  .stat-value i{font-style:normal;font-size:12px;color:var(--ink-soft);margin-left:3px;}
+  .stat-value em{font-style:normal;font-size:11px;color:var(--ink-soft);margin-left:5px;}
+  .pips{display:flex;gap:5px;justify-content:flex-end;margin:-2px 0 2px;}
+  .pips span{
+    width:14px;height:4px;border-radius:2px;background:rgba(36,29,19,.16);
+    transition:background .3s ease,transform .3s ease;
+  }
+  .pips span.on{background:var(--ink-2);transform:scaleY(1.35);}
+
+  /* ---------- 底部控制 ---------- */
+  .dock{position:absolute;left:26px;bottom:22px;display:flex;flex-direction:column;gap:10px;align-items:flex-start;max-width:min(560px,calc(100vw - 120px));}
+  .status{
+    display:inline-flex;align-items:center;gap:9px;
+    background:var(--panel);border:1px solid var(--line);border-radius:999px;
+    padding:8px 16px;font-size:13.5px;letter-spacing:.06em;color:var(--ink-2);
+    box-shadow:0 4px 16px rgba(64,48,22,.10);
+    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+    max-width:100%;
+  }
+  .status .dot{width:8px;height:8px;border-radius:50%;background:var(--seal);flex:none;animation:pulse 1.6s ease-in-out infinite;}
+  .status.done .dot{background:#4a6b3a;animation:none;}
+  @keyframes pulse{0%,100%{transform:scale(1);opacity:1;}50%{transform:scale(1.5);opacity:.45;}}
+  .btns{display:flex;gap:10px;flex-wrap:wrap;}
+  .btn{
+    pointer-events:auto;cursor:pointer;border-radius:999px;
+    font-family:var(--kai);font-size:16px;letter-spacing:.16em;
+    padding:10px 22px;transition:transform .15s ease,box-shadow .15s ease,background .2s ease;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .btn:focus-visible{outline:2px solid var(--seal);outline-offset:2px;}
+  .btn-primary{background:var(--ink);color:#f4ecd8;border:1px solid var(--ink);box-shadow:0 6px 18px rgba(36,29,19,.28);}
+  .btn-primary:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(36,29,19,.34);}
+  .btn-primary:active{transform:translateY(0);}
+  .btn-ghost{background:rgba(247,241,228,.72);color:var(--ink);border:1px solid rgba(36,29,19,.42);}
+  .btn-ghost:hover{background:#f7f1e4;transform:translateY(-2px);}
+  .tip{font-size:12px;letter-spacing:.1em;color:var(--ink-soft);padding-left:6px;}
+
+  /* ---------- 印章 ---------- */
+  .seal{
+    position:absolute;right:30px;bottom:26px;width:60px;height:60px;border-radius:9px;
+    background:var(--seal);color:#f7ecd6;display:grid;place-items:center;
+    font-family:var(--kai);font-size:36px;font-weight:700;line-height:1;
+    transform:rotate(-5deg);opacity:.94;
+    box-shadow:0 6px 18px rgba(120,40,28,.32), inset 0 0 0 2.5px rgba(247,236,214,.62);
+    user-select:none;
+  }
+
+  /* ---------- 锚点提示 ---------- */
+  #anchorHint{
+    position:fixed;left:0;top:0;z-index:12;pointer-events:none;
+    display:flex;align-items:center;gap:7px;white-space:nowrap;
+    background:rgba(30,24,15,.9);color:#f3ead6;
+    font-family:var(--kai);font-size:14px;letter-spacing:.14em;
+    padding:7px 14px;border-radius:999px;
+    box-shadow:0 6px 20px rgba(0,0,0,.28);
+    transform:translate(-50%,calc(-100% - 20px));
+    transition:opacity .35s ease;
+  }
+  #anchorHint .hdot{width:7px;height:7px;border-radius:50%;background:#d98a78;animation:pulse 1.4s ease-in-out infinite;}
+  #anchorHint[hidden]{display:none;}
+
+  /* ---------- 纸晕 / 错误 ---------- */
+  #vignette{position:fixed;inset:0;z-index:8;pointer-events:none;
+    background:radial-gradient(125% 105% at 50% 42%,transparent 56%,rgba(84,64,34,.16) 100%);}
+  #fatal{
+    position:fixed;inset:0;z-index:50;display:none;place-items:center;
+    background:var(--paper);padding:24px;text-align:center;
+  }
+  #fatal .card{max-width:460px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:28px;}
+  #fatal h2{font-family:var(--kai);margin:0 0 10px;}
+  #fatal p{margin:0;color:var(--ink-soft);font-size:14px;line-height:1.8;}
+
+  @media (max-width:680px){
+    .title{top:14px;left:16px;}
+    .title h1{font-size:30px;}
+    .title .sub{display:none;}
+    .hud{top:12px;right:12px;width:168px;padding:9px 12px 11px;}
+    .hud-title{font-size:12px;letter-spacing:.3em;padding-bottom:6px;}
+    .stat-label{font-size:11.5px;letter-spacing:.08em;}
+    .stat-value b{font-size:18px;}
+    .pips span{width:10px;}
+    .dock{left:14px;bottom:14px;max-width:calc(100vw - 96px);gap:8px;}
+    .status{font-size:12px;padding:6px 12px;}
+    .btn{font-size:14px;padding:9px 16px;letter-spacing:.1em;}
+    .tip{display:none;}
+    .seal{right:16px;bottom:16px;width:46px;height:46px;font-size:27px;border-radius:7px;}
+    #anchorHint{font-size:12px;padding:6px 11px;}
+  }
+</style>
+</head>
+<body>
+  <div id="stage"><canvas id="renderCanvas"></canvas></div>
+  <div id="vignette"></div>
+
+  <div class="ui">
+    <header class="title">
+      <h1>墨梅</h1>
+      <div class="sub">分形生长 · <b>BABYLON.JS</b> · 点染成花</div>
+    </header>
+
+    <section class="hud" aria-live="polite">
+      <div class="hud-title">生 长 实 录</div>
+      <div class="stat">
+        <span class="stat-label">当前枝级</span>
+        <span class="stat-value"><b id="hudLevel">0</b><i>/5 级</i></span>
+      </div>
+      <div class="pips" id="levelPips"></div>
+      <div class="stat">
+        <span class="stat-label">总枝长</span>
+        <span class="stat-value"><b id="hudLength">0.0</b><i>尺</i></span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">已开花数</span>
+        <span class="stat-value"><b id="hudFlowers">0</b><i>朵</i><em id="hudFlowerTotal"></em></span>
+      </div>
+    </section>
+
+    <div class="dock">
+      <div class="status" id="status"><span class="dot"></span><span id="statusText">待萌发 —— 点按老干任意位置</span></div>
+      <div class="btns">
+        <button class="btn btn-primary clickable" id="btnPreset" type="button">萌发左侧预置枝</button>
+        <button class="btn btn-ghost clickable" id="btnReset" type="button">重置画面</button>
+      </div>
+      <div class="tip">点按老干任意位置，即从该处按分形规则逐级分叉；左侧红环处为预置布局</div>
+    </div>
+
+    <div class="seal" aria-hidden="true">梅</div>
+  </div>
+
+  <div id="anchorHint"><span class="hdot"></span>点按此处 · 左侧预置枝系</div>
+
+  <div id="fatal"><div class="card">
+    <h2>墨梅未能展开</h2>
+    <p id="fatalMsg">Babylon.js 加载失败。请确认 <code>lib/babylon.min.js</code> 存在，或联网后刷新页面（将自动改用 CDN）。</p>
+  </div></div>
+
+<script src="lib/babylon.min.js" onerror="window.__babylonLocalFailed=true;"></script>
+<script>
+  if (!window.BABYLON) {
+    document.write('<script src="https://cdn.jsdelivr.net/npm/babylonjs@7.22.0/babylon.min.js" onerror="document.getElementById(\'fatal\').style.display=\'grid\'"><\/script>');
+  }
+</script>
+<script src="src/fractal.js"></script>
+<script src="src/ink-scene.js"></script>
+</body>
+</html>
