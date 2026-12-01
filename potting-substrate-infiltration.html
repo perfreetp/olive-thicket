@@ -1,0 +1,759 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>盆栽基质入渗对比</title>
+<style>
+  :root{
+    --bg:#f4f1ea; --panel:#ffffff; --ink:#2b2620; --sub:#6f675c;
+    --line:#ddd6c8; --accent:#2f7d8c; --accent-d:#1f5c68;
+    --water:#3b82c4; --wet:#7fb3dd; --sat:#1e5a96; --warn:#b4642a;
+    --A:#8a6d4b; --B:#5d7a52;
+    --radius:14px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#17150f; --panel:#211e17; --ink:#ece5d8; --sub:#a89e8f;
+      --line:#3a352b; --accent:#56a8b8; --accent-d:#7cc6d4;
+      --A:#c19a6e; --B:#93b384; color-scheme:dark;
+    }
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font:14px/1.6 "Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    padding-left:max(16px,env(safe-area-inset-left,0px));
+    padding-right:max(16px,env(safe-area-inset-right,0px));
+    padding-block:18px;
+  }
+  .wrap{max-width:1080px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 4px}
+  .lede{color:var(--sub);margin:0 0 16px;font-size:13px}
+  .panel{
+    background:var(--panel);border:1px solid var(--line);
+    border-radius:var(--radius);padding:14px 16px;margin-bottom:14px;
+  }
+  .controls{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+  .ctl{display:flex;flex-direction:column;gap:4px;min-width:0}
+  .ctl label{font-size:12px;color:var(--sub)}
+  input[type=range]{width:240px;max-width:60vw;accent-color:var(--accent)}
+  button{
+    appearance:none;border:1px solid var(--accent);background:var(--accent);
+    color:#fff;border-radius:9px;padding:8px 18px;font-size:14px;cursor:pointer;
+  }
+  button.secondary{background:transparent;color:var(--accent)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .speed{display:flex;gap:0;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+  .speed button{border:0;background:transparent;color:var(--ink);border-radius:0;padding:7px 12px}
+  .speed button.on{background:var(--accent);color:#fff}
+  .vol{font-variant-numeric:tabular-nums;font-weight:600;min-width:118px}
+  .preset{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+  @media(max-width:760px){.preset{grid-template-columns:1fr}}
+  .preset .mix{border:1px dashed var(--line);border-radius:10px;padding:10px 12px;font-size:12.5px}
+  .preset h3{margin:0 0 6px;font-size:13.5px}
+  .tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:99px;margin-right:6px}
+  .tag.a{background:color-mix(in srgb,var(--A) 22%,transparent);color:var(--A)}
+  .tag.b{background:color-mix(in srgb,var(--B) 22%,transparent);color:var(--B)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:940px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px 12px 8px;min-width:0}
+  .card h2{font-size:15px;margin:0 0 2px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .dot{width:11px;height:11px;border-radius:50%;display:inline-block}
+  .meta{font-size:12px;color:var(--sub);margin:0 0 8px}
+  .stage{position:relative}
+  .stage svg,.stage canvas{display:block;width:100%;height:auto;touch-action:none}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;font-size:12.5px;margin:6px 2px 2px}
+  .stats b{font-variant-numeric:tabular-nums}
+  .pill{font-size:11px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);color:var(--sub)}
+  .pill.warn{color:var(--warn);border-color:var(--warn)}
+  .pill.ok{color:var(--accent);border-color:var(--accent)}
+  .banner{font-size:13px;margin-top:10px;padding:10px 14px;border-radius:10px;
+    background:color-mix(in srgb,var(--accent) 10%,transparent);
+    border:1px solid color-mix(in srgb,var(--accent) 35%,transparent)}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin-top:10px}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .sw{width:14px;height:10px;border-radius:3px;display:inline-block}
+  .foot{color:var(--sub);font-size:11.5px;margin-top:12px}
+  .tip{
+    position:absolute;pointer-events:none;background:rgba(20,24,28,.92);color:#fff;
+    font-size:11.5px;padding:5px 9px;border-radius:7px;white-space:nowrap;
+    transform:translate(-50%,-130%);display:none;z-index:5;line-height:1.45;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>盆栽基质剖面对比 · 一次浇水的入渗试验</h1>
+  <p class="lede">两种预置配比的基质接受同一灌水量。水沿孔隙网络下渗：粗孔隙导水快、细孔隙导水慢，观察湿润锋位置、表面积水与底部饱和带的差别。</p>
+
+  <div class="panel">
+    <div class="controls">
+      <div class="ctl">
+        <label for="vol">灌溉量（拖动滑块）</label>
+        <input id="vol" type="range" min="50" max="500" step="10" value="220">
+      </div>
+      <div class="ctl">
+        <label>&nbsp;</label>
+        <div class="vol" id="volLabel">220 mL · 20.0 mm</div>
+      </div>
+      <div class="ctl">
+        <label>模拟倍速</label>
+        <div class="speed" id="speed">
+          <button data-s="1" class="on">1×</button>
+          <button data-s="2">2×</button>
+          <button data-s="4">4×</button>
+        </div>
+      </div>
+      <div class="ctl">
+        <label>&nbsp;</label>
+        <button id="waterBtn">💧 浇水</button>
+      </div>
+      <div class="ctl">
+        <label>&nbsp;</label>
+        <button id="resetBtn" class="secondary">重置</button>
+      </div>
+    </div>
+
+    <div class="preset">
+      <div class="mix">
+        <h3><span class="tag a">基质 A</span>粗颗粒透气型</h3>
+        泥炭 : 珍珠岩 : 粗砂 = <b>2 : 1 : 1</b>｜特征粒径 d₅₀ ≈ 4 mm｜孔隙率 0.55｜饱和导水率 Ks ≈ 0.55 cm/s｜大孔隙多、持水弱、排水快
+      </div>
+      <div class="mix">
+        <h3><span class="tag b">基质 B</span>细颗粒持水型</h3>
+        细泥炭 : 蛭石 = <b>3 : 1</b>｜特征粒径 d₅₀ ≈ 1.5 mm｜孔隙率 0.48｜饱和导水率 Ks ≈ 2.0×10⁻² cm/s｜细孔隙多、持水强、入渗慢
+      </div>
+      <div class="mix" style="grid-column:1/-1">
+        <h3>预置灌溉制度</h3>
+        单次灌水 <b>220 mL</b>（折合盆面当量水深约 <b>20 mm</b>），注水强度 0.45 cm/s（模拟喷壶浇灌）；灌后继续入渗，直到表面积水消失。可拖滑块在 50–500 mL 间改变水量，水量越大湿润锋越深，大水量下盆底出现饱和带。
+      </div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2><span class="dot" style="background:var(--A)"></span>基质 A · 粗颗粒透气型
+        <span id="pillA" class="pill">待浇水</span></h2>
+      <p class="meta">泥炭:珍珠岩:粗砂 = 2:1:1 ｜ 颗粒大、孔隙粗而疏</p>
+      <div class="stage" id="stageA"></div>
+      <div class="stats">
+        <div>湿润锋深度（中位）<b id="frontA">—</b></div>
+        <div>锋面波动范围 <b id="rangeA">—</b></div>
+        <div>底部饱和带 <b id="satA">0.0 cm</b></div>
+        <div>表面积水 <b id="pondA">无</b></div>
+      </div>
+      <div class="stage" id="chartA" style="margin-top:6px"><div class="tip" id="tipA"></div></div>
+    </div>
+
+    <div class="card">
+      <h2><span class="dot" style="background:var(--B)"></span>基质 B · 细颗粒持水型
+        <span id="pillB" class="pill">待浇水</span></h2>
+      <p class="meta">细泥炭:蛭石 = 3:1 ｜ 颗粒小、孔隙细而密</p>
+      <div class="stage" id="stageB"></div>
+      <div class="stats">
+        <div>湿润锋深度（中位）<b id="frontB">—</b></div>
+        <div>锋面波动范围 <b id="rangeB">—</b></div>
+        <div>底部饱和带 <b id="satB">0.0 cm</b></div>
+        <div>表面积水 <b id="pondB">无</b></div>
+      </div>
+      <div class="stage" id="chartB" style="margin-top:6px"><div class="tip" id="tipB"></div></div>
+    </div>
+  </div>
+
+  <div class="banner" id="banner">按下「浇水」，对比同一水量下两条湿润锋的推进差别。</div>
+
+  <div class="legend">
+    <span><i class="sw" style="background:var(--wet)"></i>充水孔隙 / 湿润区</span>
+    <span><i class="sw" style="background:var(--sat)"></i>底部饱和带</span>
+    <span><i class="sw" style="background:#9ec9ec"></i>表面积水层</span>
+    <span><i class="sw" style="background:#b9a78e"></i>干燥基质颗粒</span>
+    <span>悬停下方含水率曲线可读取任意深度数值</span>
+  </div>
+  <p class="foot">教学可视化：入渗采用稳态 Green–Ampt 形式（dL/dt = K/Δθ），每条孔隙通道按其喉径分配导水率（与喉径 1.8 次幂成正比，盆内归一化），颗粒与孔隙为示意性随机排布，非真实 CT 结构。</p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/two.js/0.8.24/two.min.js"></script>
+<script>
+(function(){
+"use strict";
+const T = window.Two;
+/* ================= 常量与配比 ================= */
+const H_CM = 10;          // 基质层深度 cm
+const AREA_CM2 = 110;     // 盆内横截面积（用于 mL→水深 换算）
+const APP_RATE = 0.45;    // 注水强度 cm/s（模拟喷壶快速浇灌）
+const TIME_MULT = {1:3, 2:6, 4:12}; // 每真实秒对应的仿真秒
+const REDIST_SECONDS = 12; // 积水排干后的再分布观察时长（仿真秒）
+const N_PATH = 14;        // 孔隙通道数
+const N_ROW  = 10;        // 每条通道节点层数
+const TRANS  = 1.4;       // 湿润锋过渡带宽度 cm（剖面曲线平滑用）
+
+const CFGS = [
+  { key:'A', mount:'stageA', chart:'chartA',
+    label:'基质 A', hue:30, light:58,
+    rMin:5, rMax:11, count:240,
+    por:0.55, thetaInit:0.08, wetFactor:0.50, Ksat:0.55, psi:0.8,
+    throatMean:3.2, throatSpread:1.6,
+    frontId:'frontA', rangeId:'rangeA', satId:'satA', pondId:'pondA', pillId:'pillA', tipId:'tipA' },
+  { key:'B', mount:'stageB', chart:'chartB',
+    label:'基质 B', hue:95, light:42,
+    rMin:2.6, rMax:5.6, count:385,
+    por:0.48, thetaInit:0.08, wetFactor:0.92, Ksat:0.020, psi:2.5,
+    throatMean:1.7, throatSpread:0.9,
+    frontId:'frontB', rangeId:'rangeB', satId:'satB', pondId:'pondB', pillId:'pillB', tipId:'tipB' }
+];
+
+/* 盆体绘图坐标 */
+const PV = { W:460, H:400, x:30, y:46, soilH:310, topW:356, botW:400 };
+const CX = PV.x + PV.W/2;
+// 确定性伪随机（mulberry32），保证每次加载颗粒与孔隙排布一致、结果可复现
+function mulberry32(seed){
+  return function(){
+    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+const rand = mulberry32(20261202);
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp  = (a,b,t)=>a+(b-a)*t;
+const smooth= t=>t*t*(3-2*t);
+
+const dToY = d => PV.y + d/H_CM*PV.soilH;
+const yToD = y => (y-PV.y)/PV.soilH*H_CM;
+const soilW = frac => PV.topW + (PV.botW-PV.topW)*frac;   // 某深度处盆内宽
+const xAt = (frac,u)=> CX + u*soilW(frac);                // u ∈ [-.5,.5]
+
+/* ================= 构建一个盆 ================= */
+function buildPot(cfg){
+  const p = { cfg, sim:null };
+  const two = new T({ type:T.Types.svg, width:PV.W, height:PV.H, autostart:false });
+  document.getElementById(cfg.mount).appendChild(two.renderer.domElement);
+  p.two = two;
+
+  /* --- 基质背景（梯形剖面） --- */
+  const bgPts = [
+    new T.Vector(PV.x+(PV.W-PV.topW)/2, PV.y),
+    new T.Vector(PV.x+(PV.W+PV.topW)/2, PV.y),
+    new T.Vector(PV.x+(PV.W+PV.botW)/2, PV.y+PV.soilH),
+    new T.Vector(PV.x+(PV.W-PV.botW)/2, PV.y+PV.soilH)
+  ];
+  two.makePolygon(bgPts.map(v=>v.clone())).fill = cfg.key==='A' ? '#e9e0d0' : '#e3e6d8';
+  p.bg = two.scene.children[two.scene.children.length-1];
+  p.bg.noStroke(); p.bg.opacity = 0.9;
+
+  /* --- 随机颗粒（拒绝采样，允许轻微重叠） --- */
+  p.particles = [];
+  let guard = 0;
+  while(p.particles.length < cfg.count && guard < cfg.count*70){
+    guard++;
+    const d = rand()*H_CM, frac = d/H_CM;
+    const r = cfg.rMin + rand()*(cfg.rMax-cfg.rMin);
+    const half = soilW(frac)/2 - r - 2;
+    if(half <= 0) continue;
+    const x = CX + (rand()*2-1)*half;
+    const y = dToY(d);
+    let ok = true;
+    for(const q of p.particles){
+      const dx=x-q.x, dy=y-q.y, rr=(r+q.r)*0.55;
+      if(dx*dx+dy*dy < rr*rr){ ok=false; break; }
+    }
+    if(!ok) continue;
+    const h = cfg.hue + (rand()*14-7);
+    const l = cfg.light + (rand()*9-4.5);
+    const dry = `hsl(${h},26%,${l}%)`;
+    const wet = `hsl(${h},30%,${Math.max(18,l-20)}%)`;
+    const c = two.makeCircle(x,y,r);
+    c.fill = dry; c.noStroke();
+    p.particles.push({ x,y,r,d, dry, wet, shape:c, isWet:false, near:0 });
+  }
+
+  /* --- 孔隙网络：N_PATH 条纵向弯曲通道，喉径不同 → 导水率不同 --- */
+  const defs=[];
+  for(let i=0;i<N_PATH;i++){
+    const uBase=(i+0.5)/N_PATH-0.5, nodes=[];
+    for(let j=0;j<N_ROW;j++){
+      const frac=j/(N_ROW-1), jitter=(rand()-0.5)*0.055;
+      nodes.push({ d:frac*H_CM, frac, u:clamp(uBase+jitter,-.48,.48) });
+    }
+    const throat=cfg.throatMean+(rand()-0.5)*2*cfg.throatSpread;
+    defs.push({ nodes, throat, kRaw:Math.pow(Math.max(0.3,throat/cfg.throatMean),1.8)*(0.8+rand()*0.4) });
+  }
+  const kMean=defs.reduce((a,o)=>a+o.kRaw,0)/defs.length;  // 归一化：盆内通道有分化、盆间均值一致
+  p.paths = defs.map(o=>{
+    const kFactor=o.kRaw/kMean;
+    const pts=o.nodes.map(n=>new T.Vector(xAt(n.frac,n.u), dToY(n.d)));
+    const dry=two.makePath(pts.map(v=>v.clone()),false);
+    dry.noFill().stroke='rgba(120,110,95,.45)';
+    dry.linewidth=1.2+o.throat*0.55; dry.cap='round';
+    const wetP=two.makePath(pts.map(v=>v.clone()),false);
+    wetP.noFill().stroke='#3b82c4'; wetP.linewidth=dry.linewidth; wetP.cap='round';
+    wetP.ending=0.0001;
+    return { nodes:o.nodes, throat:o.throat, kFactor, dry, wet:wetP, Lf:0 };
+  });
+
+  /* --- 湿润区多边形（锋面以上的淡蓝填充，锚点数固定，每帧更新） --- */
+  const areaAnchors = [];
+  for(let k=0;k<N_PATH+3;k++) areaAnchors.push(new T.Vector(0,0));
+  p.wetArea = two.makePath(areaAnchors, true);
+  p.wetArea.fill = 'rgba(79,148,207,.18)'; p.wetArea.noStroke();
+  p.wetArea.visible = false;
+
+  /* --- 湿润锋折线 --- */
+  const frontAnchors = [];
+  for(let k=0;k<N_PATH;k++) frontAnchors.push(new T.Vector(0,0));
+  p.frontLine = two.makePath(frontAnchors,false);
+  p.frontLine.stroke = '#1e5a96'; p.frontLine.linewidth = 2.2;
+  p.frontLine.noFill(); p.frontLine.visible = false;
+
+  /* --- 底部饱和带 --- */
+  p.satBand = two.makePolygon([
+    new T.Vector(0,0),new T.Vector(0,0),new T.Vector(0,0),new T.Vector(0,0)
+  ]);
+  p.satBand.fill = 'rgba(30,90,150,.42)'; p.satBand.noStroke();
+  p.satBand.visible = false;
+
+  /* --- 表面积水层 --- */
+  p.pondLayer = two.makePolygon([
+    new T.Vector(0,0),new T.Vector(0,0),new T.Vector(0,0),new T.Vector(0,0)
+  ]);
+  p.pondLayer.fill = 'rgba(110,175,225,.65)'; p.pondLayer.noStroke();
+  p.pondLayer.visible = false;
+
+  /* --- 盆壁（最上层） --- */
+  const wall = two.makePath(bgPts.map(v=>v.clone()), true);
+  wall.noFill().stroke = '#7c5a38'; wall.linewidth = 4;
+  // 盆沿
+  const rim = two.makeLine(PV.x+14, PV.y, PV.x+PV.W-14, PV.y);
+  rim.stroke = '#7c5a38'; rim.linewidth = 5;
+
+  /* --- 雨滴 --- */
+  p.drops = [];
+  for(let i=0;i<14;i++){
+    const c = two.makeCircle(0,-40,2.4);
+    c.fill = '#5b9bd5'; c.noStroke(); c.visible = false;
+    p.drops.push({ shape:c, v:140+rand()*120, x:0, y:0, delay:rand()*0.8 });
+  }
+
+  /* --- 文字标注 --- */
+  p.txtTop = new T.Text('表层 0 cm', PV.x+6, PV.y-14, { size:11, fill:'#8a8175', alignment:'left' });
+  two.add(p.txtTop);
+  p.txtBot = new T.Text('盆底 '+H_CM+' cm', PV.x+6, PV.y+PV.soilH+16, { size:11, fill:'#8a8175', alignment:'left' });
+  two.add(p.txtBot);
+
+  two.update();
+  buildChart(p);
+  resetSim(p);
+  return p;
+}
+
+/* ================= 含水率剖面曲线 ================= */
+function buildChart(p){
+  const W=460, H=205, mL=46, mR=14, mT=18, mB=36;
+  const ctwo = new T({ type:T.Types.svg, width:W, height:H, autostart:false });
+  document.getElementById(p.cfg.chart).appendChild(ctwo.renderer.domElement);
+  p.ctwo = ctwo; p.cgeom = { W,H,mL,mR,mT,mB };
+  const xMax = 0.65;
+  const xOf = th => mL + th/xMax*(W-mL-mR);
+  const yOf = d  => mT + d/H_CM*(H-mT-mB);
+  p.xOf = xOf; p.yOf = yOf;
+
+  // 网格与坐标
+  const grid = ctwo.makeGroup();
+  [0,0.1,0.2,0.3,0.4,0.5,0.6].forEach(v=>{
+    const x=xOf(v);
+    const ln=ctwo.makeLine(x,mT,x,H-mB); ln.stroke='rgba(140,132,118,.25)'; ln.linewidth=1; grid.add(ln);
+    const t=new T.Text(v.toFixed(1),x,H-mB+15,{size:10,fill:'#9a9184',alignment:'center'}); ctwo.add(t);
+  });
+  [0,2.5,5,7.5,10].forEach(d=>{
+    const y=yOf(d);
+    const ln=ctwo.makeLine(mL,y,W-mR,y); ln.stroke='rgba(140,132,118,.25)'; ln.linewidth=1; grid.add(ln);
+    const t=new T.Text(d+'',mL-8,y,{size:10,fill:'#9a9184',alignment:'right'}); ctwo.add(t);
+  });
+  // 坐标轴
+  const ax=ctwo.makeLine(mL,mT,mL,H-mB); ax.stroke='#8a8175'; ax.linewidth=1.5;
+  const ax2=ctwo.makeLine(mL,H-mB,W-mR,H-mB); ax2.stroke='#8a8175'; ax2.linewidth=1.5;
+  const t1=new T.Text('含水率 θ（cm³/cm³）',(mL+W-mR)/2,H-6,{size:11,fill:'#7d7466',alignment:'center'}); ctwo.add(t1);
+  const t2=new T.Text('深度 cm',6,(mT+H-mB)/2,{size:11,fill:'#7d7466',alignment:'center', rotation:Math.PI/2}); ctwo.add(t2);
+
+  // 初始含水率参考虚线
+  const ref=ctwo.makeLine(xOf(p.cfg.thetaInit),mT,xOf(p.cfg.thetaInit),H-mB);
+  ref.stroke='rgba(160,120,80,.7)'; ref.linewidth=1; ref.dashes=[4,4];
+  const refT=new T.Text('初始 θ',xOf(p.cfg.thetaInit)+4,mT+8,{size:9.5,fill:'#a07850',alignment:'left'}); ctwo.add(refT);
+
+  // 曲线（固定 41 个采样点，深度自上而下）
+  const NS=41;
+  p.curvePts=[];
+  for(let i=0;i<NS;i++) p.curvePts.push(new T.Vector(xOf(p.cfg.thetaInit), yOf(i/(NS-1)*H_CM)));
+  const line=ctwo.makePath(p.curvePts.map(v=>v.clone()),false);
+  line.stroke='#2f7d8c'; line.linewidth=2.4; line.noFill(); p.curveLine=line;
+  // 分段竖条填充：每相邻两个采样点构成一个四边形（曲线→基线），避免多边形自交
+  p.fillStrips=[];
+  for(let i=0;i<NS-1;i++){
+    const q=ctwo.makePath([new T.Vector(0,0),new T.Vector(0,0),new T.Vector(0,0),new T.Vector(0,0)],true);
+    q.fill='rgba(47,125,140,.14)'; q.noStroke(); q.visible=false;
+    p.fillStrips.push(q);
+  }
+
+  // 悬停辅助
+  p.hoverLine=ctwo.makeLine(mL,mT,mL,H-mB);
+  p.hoverLine.stroke='rgba(47,125,140,.7)'; p.hoverLine.linewidth=1; p.hoverLine.dashes=[3,3]; p.hoverLine.visible=false;
+  p.hoverDot=ctwo.makeCircle(0,0,4); p.hoverDot.fill='#1f5c68'; p.hoverDot.visible=false;
+  ctwo.update();
+}
+
+/* ================= 仿真状态 ================= */
+function resetSim(p){
+  p.sim = {
+    remaining:0, applied:0, pond:0, sat:0, bottom:0,
+    overflow:0, running:false, finished:false, elapsed:0, drainAt:null
+  };
+  p.paths.forEach(pp=>{ pp.Lf=0; pp.wet.ending=0.0001; });
+  p.particles.forEach(q=>{ q.isWet=false; q.shape.fill=q.dry; });
+  p.wetArea.visible=false; p.frontLine.visible=false;
+  p.satBand.visible=false; p.pondLayer.visible=false;
+  p.drops.forEach(d=>d.shape.visible=false);
+  p.hoverLine && (p.hoverLine.visible=false);
+  p.hoverDot && (p.hoverDot.visible=false);
+  updateChart(p); renderStats(p,true);
+}
+
+/* 含水率-深度：各通道按锋面位置做平滑加权，饱和带内取孔隙率 */
+function thetaAt(p,d){
+  const c=p.cfg, s=p.sim;
+  if(d <= s.sat) return c.por;
+  let acc=0;
+  for(const pp of p.paths){
+    const t=clamp(0.5+0.5*(pp.Lf-d)/TRANS,0,1);
+    acc += smooth(t);
+  }
+  const f=acc/p.paths.length;
+  const wetTheta=c.por*c.wetFactor;
+  // 非饱和带内，含水率不超过湿区上限（wetTheta），避免单通道权重导致曲线越过物理范围
+  return c.thetaInit + (wetTheta-c.thetaInit)*f;
+}
+
+/* ================= 物理步进（Green–Ampt 简化离散） ================= */
+function stepPot(p,dt){
+  const c=p.cfg, s=p.sim;
+  // 1. 注水（表面来水 → 表面积水层）
+  if(s.remaining>0){
+    const q=Math.min(s.remaining, APP_RATE*dt);
+    s.remaining-=q; s.applied+=q; s.pond+=q;
+  }
+  // 2. 各通道先算入渗能力（稳态形式：dL/dt=K_i/Δθ，喉径越大 K_i 越大）
+  //    入渗水量 f_i = Δθ·dL，Δθ 为湿润带与初始含水率之差
+  const dThetaA = c.por*c.wetFactor - c.thetaInit;
+  const caps=p.paths.map(pp=>{
+    let dL;
+    if(pp.Lf < H_CM){
+      dL = c.Ksat*pp.kFactor/dThetaA*dt;
+      dL = Math.min(dL,H_CM-pp.Lf);
+    }else{
+      dL = c.Ksat*pp.kFactor*1.4/dThetaA*dt;  // 锋面到底后，来水直排底部
+    }
+    return { dL, f:dL*dThetaA };
+  });
+  const capTotal=caps.reduce((a,o)=>a+o.f,0);
+  // 3. 总入渗受积水层水量约束，按各通道能力比例分水
+  const totalIn=Math.min(capTotal,s.pond);
+  const scale=capTotal>1e-12 ? totalIn/capTotal : 0;
+  s.pond-=totalIn;
+  // 再分布：表面积水排干后，湿润带水分在守恒下向干区重分布（锋面推进、带内含水率等量降低）
+  const redistOn = s.remaining<=0 && s.pond<0.05;
+  // 中位锋面：限制个别快通道借再分布无限超前（不得超过中位的 2 倍）
+  const sortedLf=p.paths.map(pp=>pp.Lf).sort((a,b)=>a-b);
+  const medLf=sortedLf[Math.floor(sortedLf.length/2)];
+  const redistCap=Math.max(medLf*2.5, 1.2);
+  p.paths.forEach((pp,i)=>{
+    const dL=caps[i].dL*scale;
+    const before=pp.Lf;
+    if(before < H_CM){
+      pp.Lf=Math.min(H_CM,before+dL);
+    }else{
+      pp.Lf=H_CM;
+    }
+    // 触底后，该通道的入渗来水全部进入底部蓄水
+    if(pp.Lf>=H_CM){
+      const excess=Math.max(0,dL-(H_CM-before));
+      s.bottom += excess*dThetaA;
+    }
+    if(redistOn && before>0.3 && before<H_CM){
+      // 再分布推进量受当前锋面（60%）与全局中位锋面（2 倍）双重约束
+      const rL=Math.min(0.05*pp.kFactor/dThetaA*dt, before*0.6, Math.max(0,redistCap-before));
+      const rBefore=pp.Lf;
+      pp.Lf=Math.min(H_CM,pp.Lf+rL);
+      if(pp.Lf>=H_CM) s.bottom += Math.max(0,rL-(H_CM-rBefore))*dThetaA;
+    }else if(redistOn && before>=H_CM){
+      // 已触底通道：再分布来水直接进底部
+      s.bottom += 0.05*pp.kFactor*dt;
+    }
+  });
+  if(s.pond<0)s.pond=0;
+  // 4. 表面积水超限 → 径流溢出
+  if(s.pond>1.2){ s.overflow += s.pond-1.2; s.pond=1.2; }
+  // 5. 底部饱和带（按孔隙率折算厚度），含微量排水
+  if(s.sat>0) s.bottom = Math.max(0, s.bottom - c.Ksat*0.05*dt*c.por);
+  s.sat = clamp(s.bottom/c.por, 0, H_CM);
+  s.elapsed+=dt;
+}
+
+/* ================= 渲染 ================= */
+function frontPoint(p,pp,L){
+  const ns=pp.nodes;
+  if(L<=0) return { x:xAt(0,ns[0].u), y:dToY(0) };
+  if(L>=H_CM) return { x:xAt(1,ns[ns.length-1].u), y:dToY(H_CM) };
+  for(let j=0;j<ns.length-1;j++){
+    const a=ns[j],b=ns[j+1];
+    if(L>=a.d && L<=b.d){
+      const t=(L-a.d)/(b.d-a.d);
+      return { x:lerp(xAt(a.frac,a.u),xAt(b.frac,b.u),t),
+               y:lerp(dToY(a.d),dToY(b.d),t) };
+    }
+  }
+  return { x:0,y:0 };
+}
+
+function renderPot(p,dt){
+  const s=p.sim;
+  // 通道湿润长度 + 锋面线/湿润区
+  let any=false, minL=1e9, maxL=-1;
+  const fpts=[];
+  p.paths.forEach((pp,i)=>{
+    pp.wet.ending = clamp(pp.Lf/H_CM,0.0001,1);
+    if(pp.Lf>0.02) any=true;
+    minL=Math.min(minL,pp.Lf); maxL=Math.max(maxL,pp.Lf);
+    fpts.push(frontPoint(p,pp,pp.Lf));
+  });
+  p.frontLine.visible=any; p.wetArea.visible=any;
+  if(any){
+    fpts.forEach((fp,i)=>p.frontLine.vertices[i].set(fp.x,fp.y));
+    // 湿润区：左上 → 沿锋面左到右 → 右上
+    const v=p.wetArea.vertices;
+    const leftX=xAt(0,-0.5), rightX=xAt(0,0.5), topY=PV.y;
+    v[0].set(leftX,topY);
+    fpts.forEach((fp,i)=>v[i+1].set(fp.x,fp.y));
+    v[N_PATH+1].set(rightX,topY);
+    v[N_PATH+2].set(leftX,topY);
+  }
+  // 颗粒干湿（找最近通道，按该通道锋面判断）
+  for(const q of p.particles){
+    let best=0,bd=1e9;
+    for(let i=0;i<p.paths.length;i++){
+      const u=(i+0.5)/N_PATH-0.5;
+      const dd=Math.abs(u-(q.x-CX)/soilW(q.d/H_CM));
+      if(dd<bd){bd=dd;best=i;}
+    }
+    const wet = q.d <= s.sat || p.paths[best].Lf >= q.d-0.9;
+    if(wet!==q.isWet){ q.isWet=wet; q.shape.fill=wet?q.wet:q.dry; }
+  }
+  // 饱和带梯形
+  if(s.sat>0.05){
+    p.satBand.visible=true;
+    const fTop=1-s.sat/H_CM, fBot=1;
+    const wt=soilW(fTop)/2, wb=soilW(fBot)/2, yT=dToY(H_CM-s.sat), yB=dToY(H_CM);
+    const v=p.satBand.vertices;
+    v[0].set(CX-wt,yT); v[1].set(CX+wt,yT); v[2].set(CX+wb,yB); v[3].set(CX-wb,yB);
+  }else p.satBand.visible=false;
+  // 表面积水
+  if(s.pond>0.02){
+    p.pondLayer.visible=true;
+    const h=Math.min(10,s.pond/1.2*10);
+    const half=PV.topW/2-2;
+    const v=p.pondLayer.vertices;
+    v[0].set(CX-half,PV.y-h); v[1].set(CX+half,PV.y-h);
+    v[2].set(CX+half,PV.y);   v[3].set(CX-half,PV.y);
+  }else p.pondLayer.visible=false;
+  // 雨滴动画
+  const raining=s.remaining>0;
+  for(const d of p.drops){
+    d.shape.visible=raining;
+    if(!raining) continue;
+    d.delay-=dt;
+    if(d.delay>0){ d.shape.visible=false; continue; }
+    d.y+=d.v*dt;
+    if(d.y>PV.y-2){
+      d.y=PV.y-26-rand()*30;
+      d.x=CX+(rand()-0.5)*(PV.topW-30);
+      d.delay=rand()*0.5;
+    }
+    if(d.x===0){ d.x=CX+(rand()-0.5)*(PV.topW-30); d.y=PV.y-rand()*40; }
+    d.shape.position.set(d.x,d.y);
+  }
+  p.two.update();
+}
+
+/* ================= 曲线重画 ================= */
+function updateChart(p){
+  const g=p.cgeom;
+  const xInit=p.xOf(p.cfg.thetaInit);
+  const xWet=p.xOf(p.cfg.por*p.cfg.wetFactor);   // 非饱和湿区的含水率上限
+  // 找当前最深锋面：超过该深度后含水率恒为初始值，曲线垂直，避免斜线
+  let maxFront=0;
+  for(const pp of p.paths) maxFront=Math.max(maxFront,pp.Lf);
+  const dCut=maxFront+TRANS;
+  for(let i=0;i<p.curvePts.length;i++){
+    const d=i/(p.curvePts.length-1)*H_CM;
+    let th;
+    if(d>dCut){
+      th=p.cfg.thetaInit;
+    }else if(d<=p.sim.sat){
+      th=p.cfg.por;
+    }else{
+      th=thetaAt(p,d);
+    }
+    // 非饱和带钳制到湿区上限，只有饱和带内才允许达到孔隙率
+    const x = (d<=p.sim.sat) ? p.xOf(th) : Math.min(p.xOf(th), xWet);
+    p.curvePts[i].set(x, p.yOf(d));
+  }
+  p.curveLine.closed=false;
+  p.curveLine.vertices.forEach((v,i)=>v.set(p.curvePts[i].x,p.curvePts[i].y));
+  // 竖条填充：仅在含水率高于初始值时显示，基线为初始含水率（而非 θ=0）
+  const xBase=xInit;
+  for(let i=0;i<p.fillStrips.length;i++){
+    const a=p.curvePts[i], b=p.curvePts[i+1], strip=p.fillStrips[i];
+    const wet = a.x>xBase+0.5 || b.x>xBase+0.5;
+    strip.visible=wet;
+    if(wet){
+      const v=strip.vertices;
+      v[0].set(a.x,a.y); v[1].set(b.x,b.y);
+      v[2].set(xBase,b.y); v[3].set(xBase,a.y);
+    }
+  }
+  p.ctwo.update();
+}
+
+/* ================= 统计读数 ================= */
+function renderStats(p,reset){
+  const c=p.cfg, s=p.sim;
+  const Ls=p.paths.map(pp=>pp.Lf).sort((a,b)=>a-b);
+  const med=Ls[Math.floor(Ls.length/2)];
+  document.getElementById(c.frontId).textContent = reset? '—' : med.toFixed(1)+' cm';
+  document.getElementById(c.rangeId).textContent = reset? '—' : Ls[0].toFixed(1)+' – '+Ls[Ls.length-1].toFixed(1)+' cm';
+  document.getElementById(c.satId).textContent = s.sat.toFixed(1)+' cm';
+  const pondEl=document.getElementById(c.pondId);
+  if(s.pond>0.05){ pondEl.textContent='有 '+s.pond.toFixed(2)+' cm'; pondEl.style.color='var(--warn)'; }
+  else { pondEl.textContent='无'; pondEl.style.color=''; }
+  const pill=document.getElementById(c.pillId);
+  if(reset){ pill.textContent='待浇水'; pill.className='pill'; }
+  else if(s.running){ pill.textContent='入渗中…'; pill.className='pill ok'; }
+  else if(s.finished){ pill.textContent='本轮完成'; pill.className='pill ok'; }
+  p._med=med; p._min=Ls[0]; p._max=Ls[Ls.length-1];
+}
+
+/* ================= 悬停读数 ================= */
+function bindHover(p){
+  const el=p.ctwo.renderer.domElement;
+  const g=p.cgeom, tip=document.getElementById(p.cfg.tipId);
+  el.addEventListener('pointermove',e=>{
+    const r=el.getBoundingClientRect();
+    const nx=(e.clientX-r.left)/r.width*g.W;
+    const ny=(e.clientY-r.top)/r.height*g.H;
+    if(nx<g.mL-4||nx>g.W-g.mR||ny<g.mT||ny>g.H-g.mB){
+      p.hoverLine.visible=false; p.hoverDot.visible=false; tip.style.display='none';
+      p.ctwo.update(); return;
+    }
+    const d=clamp((ny-g.mT)/(g.H-g.mB-g.mT)*H_CM,0,H_CM);
+    const th=thetaAt(p,d);
+    const px=p.xOf(th), py=p.yOf(d);
+    p.hoverLine.visible=true; p.hoverDot.visible=true;
+    p.hoverLine.vertices[0].set(g.mL,py); p.hoverLine.vertices[1].set(g.W-g.mR,py);
+    p.hoverDot.position.set(px,py);
+    tip.style.display='block';
+    tip.style.left=(px/g.W*100)+'%';
+    tip.style.top=(py/g.H*100)+'%';
+    tip.innerHTML='深度 <b>'+d.toFixed(1)+' cm</b><br>含水率 θ = <b>'+(th*100).toFixed(1)+'%</b>';
+    p.ctwo.update();
+  });
+  el.addEventListener('pointerleave',()=>{
+    p.hoverLine.visible=false; p.hoverDot.visible=false; tip.style.display='none'; p.ctwo.update();
+  });
+}
+
+/* ================= 组装与主循环 ================= */
+const pots=CFGS.map(buildPot);
+pots.forEach(bindHover);
+
+let timeScale=1;
+let last=performance.now();
+let frame=0;
+
+function loop(now){
+  requestAnimationFrame(loop);
+  let dt=Math.min(0.05,(now-last)/1000); last=now;
+  const sdt=dt*TIME_MULT[timeScale];
+  let anyRunning=false;
+  for(const p of pots){
+    const s=p.sim;
+    if(s.running){
+      anyRunning=true;
+      // 子步进，保证细孔隙盆稳定
+      const n=Math.ceil(sdt/0.05);
+      for(let k=0;k<n;k++) stepPot(p,sdt/n);
+      // 积水排干后进入再分布观察期，REDIST_SECONDS 后结束
+      if(s.remaining<=0 && s.pond<0.02 && s.applied>0){
+        if(s.drainAt===null) s.drainAt=s.elapsed;
+        if(s.elapsed-s.drainAt > REDIST_SECONDS){
+          s.pond=0; s.running=false; s.finished=true;
+        }
+      }
+    }
+    renderPot(p,dt);
+    updateChart(p);
+    if(frame%6===0) renderStats(p,false);
+  }
+  frame++;
+  // 对比横幅
+  const banner=document.getElementById('banner');
+  const a=pots[0].sim, b=pots[1].sim;
+  if(a.applied>0){
+    const diff=pots[0]._med-pots[1]._med;
+    const done=!a.running&&!b.running;
+    banner.innerHTML=(done?'✅ 本轮结束：':'⏳ 入渗中：')+
+      '同一灌水量 <b>'+Math.round(a.applied*AREA_CM2)+' mL</b> 下，'+
+      '基质 A 湿润锋中位 <b>'+pots[0]._med.toFixed(1)+' cm</b>，'+
+      '基质 B 为 <b>'+pots[1]._med.toFixed(1)+' cm</b>，'+
+      '相差 <b>'+Math.abs(diff).toFixed(1)+' cm</b>。'+
+      (diff>0?'粗孔隙通道导水更快，A 的锋面明显更深。':'细孔隙基质锋面推进较慢。')+
+      (b.pond>0.05?' B 盆表面已出现积水。':'')+
+      (a.sat>0.05?' A 盆底已形成饱和带。':'');
+  }
+  if(!anyRunning) document.getElementById('waterBtn').disabled=false;
+}
+requestAnimationFrame(loop);
+
+/* ================= 控件 ================= */
+const vol=document.getElementById('vol');
+const volLabel=document.getElementById('volLabel');
+function syncVol(){
+  const v=+vol.value;
+  volLabel.textContent=v+' mL · '+(v/AREA_CM2*10).toFixed(1)+' mm';
+}
+vol.addEventListener('input',syncVol); syncVol();
+
+document.getElementById('waterBtn').addEventListener('click',()=>{
+  const depth=+vol.value/AREA_CM2;   // mL → cm 水深
+  pots.forEach(p=>{
+    resetSim(p);
+    p.sim.remaining=depth;
+    p.sim.running=true;
+  });
+  document.getElementById('waterBtn').disabled=true;
+});
+
+document.getElementById('resetBtn').addEventListener('click',()=>{
+  pots.forEach(resetSim);
+  document.getElementById('waterBtn').disabled=false;
+  document.getElementById('banner').textContent='按下「浇水」，对比同一水量下两条湿润锋的推进差别。';
+});
+
+document.getElementById('speed').addEventListener('click',e=>{
+  const btn=e.target.closest('button'); if(!btn)return;
+  timeScale=+btn.dataset.s;
+  document.querySelectorAll('#speed button').forEach(b=>b.classList.toggle('on',b===btn));
+});
+})();
+</script>
+</body>
+</html>
