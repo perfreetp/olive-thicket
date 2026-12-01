@@ -1,0 +1,247 @@
+<title>地铁站厅人群接触演示</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+  :root{
+    color-scheme:dark;
+    --bg:#070d1a; --bg2:#0b1426;
+    --panel:#111a2e; --panel2:#0d1730;
+    --line:#22304f; --line-soft:#1b2740;
+    --fg:#e8eefc; --muted:#93a6c9; --faint:#64748f;
+    --accent:#38bdf8; --accent2:#818cf8;
+    --hot:#fb7185; --good:#34d399; --warn:#fbbf24;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;height:100%}
+  body{
+    font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    color:var(--fg);
+    background:
+      radial-gradient(1100px 560px at 82% -12%, rgba(56,189,248,.10), transparent 60%),
+      radial-gradient(900px 520px at -8% 112%, rgba(129,140,248,.13), transparent 60%),
+      linear-gradient(180deg,var(--bg2),var(--bg));
+    padding:max(10px,env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px))
+             max(10px,env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));
+    overflow:hidden;
+  }
+  #app{height:100dvh;display:flex;flex-direction:column;gap:12px;max-width:1760px;margin:0 auto;min-width:0}
+
+  /* ---------- 顶栏 ---------- */
+  #topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;flex:none}
+  .brand{display:flex;align-items:center;gap:12px;min-width:0}
+  .brand-mark{width:42px;height:42px;border-radius:12px;flex:none;display:grid;place-items:center;
+    background:linear-gradient(135deg,#0ea5e9,#6366f1);box-shadow:0 8px 24px rgba(14,165,233,.35)}
+  .brand-mark svg{width:24px;height:24px}
+  h1{font-size:18px;margin:0;letter-spacing:.5px;white-space:nowrap}
+  .sub{margin:3px 0 0;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:720px}
+  .controls{display:flex;gap:8px;flex-wrap:wrap}
+  .btn{appearance:none;border:1px solid var(--line);background:linear-gradient(180deg,#182544,#121d38);
+    color:var(--fg);font-size:13px;font-weight:600;padding:8px 13px;border-radius:10px;cursor:pointer;
+    transition:border-color .15s,transform .1s,box-shadow .15s;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+  .btn:hover{border-color:var(--accent);transform:translateY(-1px)}
+  .btn:active{transform:translateY(0)}
+  .btn.primary{background:linear-gradient(180deg,#0ea5e9,#0369a1);border-color:#38bdf8;box-shadow:0 6px 18px rgba(14,165,233,.3)}
+  .btn.primary.paused{background:linear-gradient(180deg,#f59e0b,#b45309);border-color:#fbbf24;box-shadow:0 6px 18px rgba(245,158,11,.3)}
+  .btn.toggle.pressed{background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.55);color:#7dd3fc}
+
+  /* ---------- 主布局 ---------- */
+  #main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 402px;gap:12px}
+  #stageCard{position:relative;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;min-width:0;min-height:0;
+    background:radial-gradient(1200px 700px at 30% 0%,#101c36,#080f1f 72%);box-shadow:0 14px 40px rgba(0,0,0,.45)}
+  #canvasHost{position:absolute;inset:0}
+  #canvasHost canvas{display:block}
+
+  .stage-chip{position:absolute;display:flex;align-items:center;gap:7px;pointer-events:none;
+    background:rgba(8,14,28,.72);backdrop-filter:blur(6px);border:1px solid var(--line);
+    color:#cdd9f2;font-size:12px;padding:7px 12px;border-radius:999px;max-width:calc(100% - 24px)}
+  .chip-live{top:12px;left:12px;font-variant-numeric:tabular-nums}
+  .chip-drag{top:12px;right:12px;color:#dbe7ff}
+  .pulse-dot{width:8px;height:8px;border-radius:50%;background:var(--good);flex:none;animation:pulse 1.5s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(52,211,153,.55)}70%{box-shadow:0 0 0 8px rgba(52,211,153,0)}100%{box-shadow:0 0 0 0 rgba(52,211,153,0)}}
+  .stage-legend{position:absolute;left:12px;bottom:12px;pointer-events:none;width:188px;
+    background:rgba(8,14,28,.72);backdrop-filter:blur(6px);border:1px solid var(--line);border-radius:12px;padding:9px 12px}
+  .legend-title{font-size:11px;color:var(--muted);margin-bottom:7px;line-height:1.35}
+  .legend-bar{height:8px;border-radius:99px;background:linear-gradient(90deg,rgba(71,85,105,.25),#fbbf24,#f97316,#ef4444,#7f1d1d)}
+  .legend-labels{display:flex;justify-content:space-between;font-size:10px;color:var(--faint);margin-top:4px}
+
+  /* ---------- 右侧栏 ---------- */
+  #side{display:flex;flex-direction:column;gap:12px;min-height:0;overflow-y:auto;padding-right:2px;scrollbar-width:thin;scrollbar-color:#2e4068 transparent}
+  #side::-webkit-scrollbar{width:8px}
+  #side::-webkit-scrollbar-thumb{background:#2e4068;border-radius:8px}
+  .card{background:linear-gradient(180deg,rgba(23,34,60,.92),rgba(14,22,42,.92));border:1px solid var(--line);
+    border-radius:var(--radius);padding:12px 14px;box-shadow:0 10px 28px rgba(0,0,0,.32);flex:none}
+  /* 右侧常驻最热读数：滚动面板时钉在顶部 */
+  #readoutCard{position:sticky;top:0;z-index:30;
+    background:linear-gradient(180deg,#17223c,#0e162a);
+    box-shadow:0 12px 30px rgba(0,0,0,.5),0 0 0 1px rgba(56,189,248,.12)}
+  @media (max-width:1180px){ #readoutCard{top:8px} }
+  .card h2{margin:0 0 4px;font-size:13px;font-weight:700;letter-spacing:.03em;color:var(--muted);
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .hint{font-size:11px;font-weight:400;color:var(--faint)}
+  .link-btn{margin-left:auto;background:none;border:none;color:var(--accent);font-size:11px;cursor:pointer;padding:2px 4px;border-radius:6px}
+  .link-btn:hover{background:rgba(56,189,248,.12)}
+  .hidden{display:none!important}
+
+  /* 最热读数 */
+  .hot-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0 4px}
+  #hotPair{font-size:17px;font-weight:800;color:#fff;letter-spacing:.5px}
+  .hot-value-line{display:flex;align-items:baseline;gap:5px;margin-top:2px}
+  #hotValue{font-size:36px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;
+    background:linear-gradient(90deg,#fda4af,#fb7185 45%,#f97316);-webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 0 14px rgba(251,113,133,.35))}
+  .hot-unit{font-size:12px;color:var(--muted)}
+  .hot-now{font-size:11px;color:var(--muted);display:inline-flex;align-items:center;gap:6px;
+    border:1px solid var(--line);background:rgba(148,163,184,.08);border-radius:999px;padding:5px 10px;white-space:nowrap}
+  .hot-now.live{color:#6ee7b7;border-color:rgba(52,211,153,.4);background:rgba(52,211,153,.1)}
+  .dot-live,.dot-idle{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block}
+  .dot-live{background:var(--good);animation:pulse 1.4s infinite}
+  .dot-idle{background:var(--faint)}
+  .readout-meta{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--muted);margin-top:8px}
+  .readout-meta b{color:var(--fg);font-variant-numeric:tabular-nums}
+  .sep{height:1px;background:var(--line-soft);margin:11px 0}
+  .zone-hot-line{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin:6px 0 2px;
+    background:rgba(251,146,60,.09);border:1px solid rgba(251,146,60,.28);border-radius:10px;padding:7px 11px}
+  .zone-hot-line b{color:#fdba74;font-variant-numeric:tabular-nums}
+
+  /* 条形榜 */
+  .zr-row,.ad-row{display:grid;grid-template-columns:76px 1fr 52px;align-items:center;gap:8px;font-size:11px;margin:5px 0}
+  .zr-name,.ad-row>span:first-child{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .zr-track,.ad-track{height:8px;background:rgba(148,163,184,.12);border-radius:99px;overflow:hidden;min-width:0}
+  .zr-fill,.ad-track i{display:block;height:100%;border-radius:99px;transition:width .25s linear}
+  .zr-val,.ad-row em{font-style:normal;text-align:right;color:var(--fg);font-variant-numeric:tabular-nums}
+
+  /* 矩阵 */
+  #matrixGrid{display:grid;gap:2px;margin-top:9px}
+  .mx-corner{height:16px}
+  .mx-hdr{background:transparent;border:none;color:var(--faint);font-size:9px;font-weight:700;cursor:pointer;
+    padding:0;height:16px;display:flex;align-items:center;justify-content:center;border-radius:4px;font-family:inherit}
+  .mx-hdr:hover{color:var(--accent);background:rgba(56,189,248,.1)}
+  .mx-cell{aspect-ratio:1/1;min-width:0;border:none;border-radius:3px;padding:0;cursor:pointer;
+    transition:transform .08s,box-shadow .08s}
+  .mx-cell:hover{transform:scale(1.22);z-index:2;box-shadow:0 0 0 1.5px #fff}
+  .mx-cell.is-sel{box-shadow:0 0 0 2px var(--accent);z-index:3}
+  .mx-cell.is-hot{animation:hotpulse 1.2s ease-in-out infinite}
+  @keyframes hotpulse{0%,100%{box-shadow:0 0 0 1.5px rgba(251,113,133,.95)}50%{box-shadow:0 0 0 3px rgba(251,113,133,.3),0 0 10px rgba(239,68,68,.7)}}
+  .heat-legend{display:flex;align-items:center;gap:8px;font-size:10px;color:var(--faint);margin-top:9px}
+  .heat-bar{flex:1;height:8px;border-radius:99px;background:linear-gradient(90deg,#334155,#fbbf24,#f97316,#ef4444,#7f1d1d)}
+
+  /* 曲线 */
+  #curveCanvas{width:100%;height:176px;display:block;border-radius:10px;background:rgba(4,10,22,.55);border:1px solid var(--line-soft)}
+  .curve-foot{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:7px;font-variant-numeric:tabular-nums}
+
+  /* 乘客档案 */
+  #agentSelect{width:100%;margin:8px 0 4px;background:var(--panel2);color:var(--fg);border:1px solid var(--line);
+    border-radius:9px;padding:8px 10px;font-size:13px;font-family:inherit;cursor:pointer}
+  .ad-head{display:flex;align-items:center;gap:8px;font-size:12px;margin:8px 0 4px;flex-wrap:wrap}
+  .ad-dot{width:11px;height:11px;border-radius:50%;flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.12)}
+  .ad-status{color:var(--muted);font-weight:400}
+  .ad-empty{color:var(--faint);font-size:11px;padding:6px 0}
+
+  /* ---------- 响应式 ---------- */
+  @media (max-width:1180px){
+    body{overflow:auto}
+    #app{height:auto;min-height:100dvh}
+    #main{grid-template-columns:1fr;grid-template-rows:minmax(420px,62vh) auto}
+    #side{overflow:visible;padding-right:0}
+  }
+  @media (max-width:560px){
+    h1{font-size:16px;white-space:normal}
+    .sub{max-width:100%;white-space:normal}
+    .chip-drag{display:none}
+    .stage-legend{width:150px;padding:7px 10px}
+    #hotValue{font-size:30px}
+    .btn{padding:7px 10px;font-size:12px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .pulse-dot,.mx-cell.is-hot{animation:none}
+  }
+</style>
+
+<div id="app">
+  <header id="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none">
+          <rect x="5" y="3" width="14" height="15" rx="4" fill="#e0f2fe"/>
+          <rect x="7.5" y="5.5" width="9" height="5" rx="1.5" fill="#0369a1"/>
+          <circle cx="9" cy="15" r="1.4" fill="#0c4a6e"/>
+          <circle cx="15" cy="15" r="1.4" fill="#0c4a6e"/>
+          <path d="M8 21l-2 1.5M16 21l2 1.5" stroke="#e0f2fe" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div style="min-width:0">
+        <h1>地铁站厅 · 人群接触演示</h1>
+        <p class="sub">PixiJS 实时行人仿真 · 闸机 / 立柱可拖拽即时重路由 · 窄口排队防重叠 · 同格接触矩阵与暴露曲线 · 早高峰布局（唯一出口在右上角）</p>
+      </div>
+    </div>
+    <div class="controls">
+      <button id="btnPause" class="btn primary" type="button">⏸ 暂停</button>
+      <button id="btnSpeed" class="btn" type="button">速度 1×</button>
+      <button id="btnPaths" class="btn toggle pressed" type="button" aria-pressed="true">路径</button>
+      <button id="btnHeat" class="btn toggle pressed" type="button" aria-pressed="true">热区</button>
+      <button id="btnReset" class="btn" type="button">↺ 重置早高峰</button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section id="stageCard">
+      <div id="canvasHost"></div>
+      <div class="stage-chip chip-live"><span class="pulse-dot"></span>仿真运行中 · <span id="clock">08:00:00</span></div>
+      <div class="stage-chip chip-drag">✥ 拖动蓝色闸机 / 灰色立柱，所有人立即绕开重算</div>
+      <div class="stage-legend">
+        <div class="legend-title">空间接触热区（同一小格内累计接触秒数）</div>
+        <div class="legend-bar"></div>
+        <div class="legend-labels"><span>0</span><span>低 → 高</span></div>
+      </div>
+    </section>
+
+    <aside id="side">
+      <section class="card" id="readoutCard">
+        <h2>当前最热接触格（人 × 人）</h2>
+        <div class="hot-row">
+          <div>
+            <div id="hotPair">P01 × P02</div>
+            <div class="hot-value-line"><span id="hotValue">0.0</span><span class="hot-unit">秒 · 累计共处</span></div>
+          </div>
+          <div id="hotNow" class="hot-now"><span class="dot-idle"></span>尚未接触</div>
+        </div>
+        <div class="readout-meta">
+          <span>在场乘客 <b id="agentCount">16</b></span>
+          <span>排队中 <b id="queueCount">0</b></span>
+          <span>仿真时钟 <b id="clock2">08:00:00</b></span>
+        </div>
+        <div class="sep"></div>
+        <h2>最热空间格 · 区域接触榜</h2>
+        <div class="zone-hot-line"><span id="hotZoneName">—</span><b id="hotZoneValue">0.0 s</b></div>
+        <div id="zoneRank"></div>
+      </section>
+
+      <section class="card">
+        <h2>接触矩阵 <span class="hint">颜色越深累计接触越久 · 点格子看两人曲线</span></h2>
+        <div id="matrixGrid"></div>
+        <div class="heat-legend"><span>低</span><div class="heat-bar"></div><span>高（秒）</span></div>
+      </section>
+
+      <section class="card">
+        <h2><span id="curveTitle">接触暴露时长曲线</span><button id="followHot" class="link-btn hidden" type="button">↩ 跟随最热格</button></h2>
+        <canvas id="curveCanvas"></canvas>
+        <div class="curve-foot"><span id="curveCurrent">当前累计 0.0 s</span><span>曲线每秒采样一次</span></div>
+      </section>
+
+      <section class="card">
+        <h2>区域停留记录 <span class="hint">每位乘客在各区域的累计停留</span></h2>
+        <div id="zoneDwell"></div>
+        <div class="sep"></div>
+        <h2>乘客档案 <span class="hint">也可直接点击画面中的圆点</span></h2>
+        <select id="agentSelect" aria-label="选择乘客"></select>
+        <div id="agentDetail"></div>
+      </section>
+    </aside>
+  </main>
+</div>
+
+<script src="vendor/pixi.min.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/app.js"></script>

@@ -1,0 +1,7 @@
+[52940:10936:1202/021338.193:INFO:components\enterprise\browser\controller\chrome_browser_cloud_management_controller.cc:247] No machine level policy manager exists.
+[52940:51212:1202/021338.329:WARNING:chrome\browser\media\router\discovery\discovery_network_list_win.cc:230] Failed to open WLAN handle: 服务尚未启动。 (0x426)
+[52940:10936:1202/021341.570:INFO:CONSOLE:0] "[.WebGL-0x17a4003da600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels", source: file:///D:/ccfb/runs/46359/workspace/station.html (0)
+[52940:10936:1202/021341.571:INFO:CONSOLE:0] "[.WebGL-0x17a4003da600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels", source: file:///D:/ccfb/runs/46359/workspace/station.html (0)
+[52940:10936:1202/021341.902:INFO:CONSOLE:0] "[.WebGL-0x17a4003da600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels", source: file:///D:/ccfb/runs/46359/workspace/station.html (0)
+[52940:10936:1202/021341.923:INFO:CONSOLE:0] "[.WebGL-0x17a4003da600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)", source: file:///D:/ccfb/runs/46359/workspace/station.html (0)
+309029 bytes written to file D:\ccfb\runs\46359\workspace\tools\shot1.png
