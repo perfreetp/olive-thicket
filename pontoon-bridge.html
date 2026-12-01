@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>门桥(浮桥)受力与浮态演示</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/paper.js/0.12.15/paper-full.min.js"></script>
+<style>
+  :root{
+    --bg:#f4f7fb; --fg:#16233a; --panel:#ffffff; --line:#d7e0ec; --muted:#5b6b82;
+    --accent:#1d6fd6; --accent-soft:#e3eefc; --water:#3f9bd8; --water2:#7cc2ec;
+    --deck:#4a5a70; --float:#e08a2e; --float2:#f4b869; --danger:#d8392f; --warn:#e8920c; --ok:#1f9d57;
+    --moment:#7a3fd6; --shore:#9a8468;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#0e1622; --fg:#e6edf6; --panel:#16212f; --line:#28354a; --muted:#93a3ba;
+      --accent:#5aa2ff; --accent-soft:#17293f; --water:#2a73a8; --water2:#3a90c9;
+      --deck:#9fb0c6; --float:#e89a44; --float2:#c8752a; --danger:#ff6b60; --warn:#ffb340; --ok:#3fd98c;
+      --moment:#b78df0; --shore:#6f5e49; color-scheme:dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#0e1622; --fg:#e6edf6; --panel:#16212f; --line:#28354a; --muted:#93a3ba;
+    --accent:#5aa2ff; --accent-soft:#17293f; --water:#2a73a8; --water2:#3a90c9;
+    --deck:#9fb0c6; --float:#e89a44; --float2:#c8752a; --danger:#ff6b60; --warn:#ffb340; --ok:#3fd98c;
+    --moment:#b78df0; --shore:#6f5e49; color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--fg);
+    font:14px/1.5 "Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right))
+           max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
+  }
+  .wrap{max-width:1280px;margin:0 auto}
+  header{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px 16px;margin-bottom:10px}
+  h1{font-size:19px;margin:0;font-weight:700;letter-spacing:.3px}
+  .sub{color:var(--muted);font-size:12.5px}
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
+  @media (max-width:920px){.layout{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .controls{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-bottom:10px}
+  .ctrl{display:flex;flex-direction:column;gap:3px}
+  .ctrl label{font-size:12px;color:var(--muted)}
+  .ctrl .val{font-variant-numeric:tabular-nums;font-weight:600;color:var(--accent)}
+  input[type=range]{width:210px;accent-color:var(--accent)}
+  button{
+    border:1px solid var(--line);background:var(--panel);color:var(--fg);
+    border-radius:8px;padding:7px 12px;font-size:13px;cursor:pointer;
+  }
+  button:hover{border-color:var(--accent);color:var(--accent)}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.primary:hover{filter:brightness(1.08);color:#fff}
+  .btns{display:flex;gap:8px;flex-wrap:wrap}
+  canvas#main{width:100%;height:470px;display:block;border-radius:8px;background:var(--bg)}
+  canvas#sect{width:100%;height:210px;display:block;border-radius:8px;background:var(--bg)}
+  .readouts{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .metric{background:var(--accent-soft);border-radius:10px;padding:9px 11px;min-width:0}
+  .metric .k{font-size:11.5px;color:var(--muted)}
+  .metric .v{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .metric .u{font-size:11.5px;color:var(--muted);font-weight:500}
+  .metric.full{grid-column:1/-1}
+  .status{margin-top:11px;border-radius:10px;padding:10px 12px;font-size:12.5px;min-height:58px;border:1px solid var(--line)}
+  .status .t{font-weight:700;margin-bottom:3px;display:flex;align-items:center;gap:7px}
+  .dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+  .ok .dot{background:var(--ok)} .warn .dot{background:var(--warn)} .danger .dot{background:var(--danger)}
+  .ok{border-color:color-mix(in srgb,var(--ok) 45%,var(--line))}
+  .warn{border-color:color-mix(in srgb,var(--warn) 55%,var(--line))}
+  .danger{border-color:color-mix(in srgb,var(--danger) 60%,var(--line));background:color-mix(in srgb,var(--danger) 9%,var(--panel))}
+  .floatlist{margin-top:11px;font-size:12px}
+  .floatlist table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  .floatlist th,.floatlist td{padding:4px 5px;text-align:right;border-bottom:1px solid var(--line)}
+  .floatlist th:first-child,.floatlist td:first-child{text-align:left}
+  .floatlist th{color:var(--muted);font-weight:600}
+  .bar{height:5px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:2px}
+  .bar>i{display:block;height:100%;background:var(--float)}
+  .bar.hot>i{background:var(--warn)} .bar.crit>i{background:var(--danger)}
+  details{margin-top:12px;font-size:12px;color:var(--muted)}
+  summary{cursor:pointer;color:var(--fg);font-weight:600;font-size:12.5px}
+  details p{margin:7px 0 0}
+  details code{background:var(--accent-soft);padding:1px 5px;border-radius:5px;color:var(--fg)}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin-top:6px}
+  .legend span{display:inline-flex;align-items:center;gap:5px}
+  .sw{width:13px;height:10px;border-radius:3px;display:inline-block}
+  .hint{font-size:12px;color:var(--muted);margin:6px 2px 0}
+  h2{font-size:13.5px;margin:0 0 8px}
+  .stack{display:flex;flex-direction:column;gap:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>门桥(浮桥)受力与浮态交互演示</h1>
+    <span class="sub">矩形浮箱 · 浮力平衡弹性支承连续梁 · 系统级横倾抗倾覆</span>
+  </header>
+
+  <div class="layout">
+    <!-- 左:主视图 + 控制 -->
+    <div class="card">
+      <div class="controls">
+        <div class="ctrl">
+          <label>水流速度(垂直桥轴,横流)</label>
+          <div style="display:flex;align-items:center;gap:9px">
+            <input id="vel" type="range" min="0" max="4" step="0.05" value="0">
+            <span class="val"><span id="velVal">0.00</span> m/s</span>
+          </div>
+        </div>
+        <div class="ctrl">
+          <label>车辆位置(沿桥轴)</label>
+          <div style="display:flex;align-items:center;gap:9px">
+            <input id="pos" type="range" min="0" max="42" step="0.25" value="0">
+            <span class="val"><span id="posVal">0.0</span> m</span>
+          </div>
+        </div>
+        <div class="ctrl">
+          <label>车辆重力</label>
+          <div style="display:flex;align-items:center;gap:9px">
+            <input id="load" type="range" min="200" max="800" step="10" value="650">
+            <span class="val"><span id="loadVal">650</span> kN</span>
+          </div>
+        </div>
+        <div class="ctrl" style="justify-content:flex-end">
+          <label>&nbsp;</label>
+          <div class="btns">
+            <button id="btnEmpty" class="primary">空载布局</button>
+            <button id="btnBank">车在岸边</button>
+            <button id="btnMid">车到跨中</button>
+          </div>
+        </div>
+      </div>
+
+      <canvas id="main" resize></canvas>
+      <div class="legend">
+        <span><i class="sw" style="background:var(--float)"></i>浮箱(吃水段加深)</span>
+        <span><i class="sw" style="background:var(--deck)"></i>桥面板(变形放大 22×)</span>
+        <span><i class="sw" style="background:var(--moment)"></i>弯矩曲线</span>
+        <span><i class="sw" style="background:var(--water)"></i>水流(→下游)</span>
+        <span><i class="sw" style="background:var(--danger)"></i>吃水/倾覆超限</span>
+      </div>
+      <p class="hint">提示:可直接用鼠标(或手指)在桥面上拖动车辆;滑杆与拖动实时联动。先把车从岸边拖向跨中观察中心浮箱触限,再提高流速观察下游侧先没水与倾覆临界。</p>
+    </div>
+
+    <!-- 右:读数 + 横剖面 -->
+    <div class="stack">
+      <div class="card">
+        <h2>实时读数</h2>
+        <div class="readouts">
+          <div class="metric"><div class="k">最大弯矩 M<sub>max</sub></div><div class="v"><span id="rM">0</span> <span class="u">kN·m</span></div><div class="k" id="rMx">x=0m</div></div>
+          <div class="metric"><div class="k">最深吃水 d<sub>max</sub></div><div class="v"><span id="rD">0</span> <span class="u">m</span></div><div class="k" id="rDx">浮箱 #—</div></div>
+          <div class="metric"><div class="k">抗倾覆安全系数 K</div><div class="v" id="rKv">∞</div><div class="k">K = 临界复原力矩 / 水流倾覆力矩</div></div>
+          <div class="metric"><div class="k">系统横倾角 φ</div><div class="v"><span id="rPhi">0.00</span> <span class="u">°</span></div><div class="k">绕桥轴,向下游</div></div>
+          <div class="metric"><div class="k">水流冲击力 ΣF</div><div class="v"><span id="rF">0</span> <span class="u">kN</span></div><div class="k">F=½ρCd·A·v²(平方关系)</div></div>
+          <div class="metric full"><div class="k">下游侧最大边缘吃水</div><div class="v"><span id="rED">0</span> <span class="u">m</span></div><div class="k" id="rEDx">浮箱 #—</div></div>
+        </div>
+        <div id="status" class="status ok">
+          <div class="t"><span class="dot"></span><span id="statusT">空载 · 状态正常</span></div>
+          <div id="statusB">当前无车辆载荷,各浮箱仅承担桥面自重,干舷充足。</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>横剖面(最危险浮箱,沿水流方向看)</h2>
+        <canvas id="sect" resize></canvas>
+        <p class="hint" id="sectHint">—</p>
+      </div>
+
+      <div class="card">
+        <h2>各浮箱状态</h2>
+        <div class="floatlist">
+          <table>
+            <thead><tr><th>浮箱</th><th>吃水 m</th><th>限值 m</th><th>利用率</th></tr></thead>
+            <tbody id="ftbody"></tbody>
+          </table>
+        </div>
+        <details>
+          <summary>计算模型与简化假设</summary>
+          <p>1. 浮箱简化为矩形,浮力按阿基米德定律,水线面等效弹簧 <code>Kz=ρg·L·B</code>,各浮箱竖向独立支承桥面。</p>
+          <p>2. 桥面板为欧拉长梁,有限元(85 节点)求解弹性支承连续梁,弯矩由 <code>M=EI·w″</code> 恢复;两端桥台简支。</p>
+          <p>3. 车辆简化为竖向集中力;水流冲击力 <code>F=½ρCd A v²</code>(平方关系),作用于浮箱浸水侧、桥面与车辆迎水面。</p>
+          <p>4. 横倾按系统级刚体:刚性桥面连接各浮箱,总复原力矩由全桥水线面稳心高提供,<code>K=ΣΔ·GM·sinφ限 / ΣM倾</code>,K≤1 即下游边缘没入、达到倾覆临界。</p>
+          <p>5. <code>Tmax</code> 为设计吃水限值(甲板底/干舷耗尽),非浮箱几何箱高;变形在侧视图中放大 25× 以便观察。</p>
+        </details>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ================= 物理内核(与 Node 验证版一致) ================= */
+const G=9.81, RHO=1000, CDc=1.2;
+const PARAMS={
+  L:42,nNodes:85,EI:2e9,deckW:3.4,deckH:0.5,deckWeight:2500,
+  floats:[
+    {x:3.5,len:3.0,B:3.0,Tmax:0.45,m:Math.round(0.22*3*3*0.55*1000)},
+    {x:12.0,len:5.0,B:3.4,Tmax:0.58,m:Math.round(0.22*5*3.4*0.7*1000)},
+    {x:21.0,len:5.0,B:3.4,Tmax:0.58,m:Math.round(0.22*5*3.4*0.7*1000)},
+    {x:30.0,len:5.0,B:3.4,Tmax:0.58,m:Math.round(0.22*5*3.4*0.7*1000)},
+    {x:38.5,len:3.0,B:3.0,Tmax:0.45,m:Math.round(0.22*3*3*0.55*1000)},
+  ],
+  P:650000,vehicleSideArea:2.0,vehicleSideZ:0.9,deckSideZ:0.6
+};
+function solve(A,b){const n=b.length;
+  for(let k=0;k<n;k++){let p=k;
+    for(let i=k+1;i<n;i++)if(Math.abs(A[i][k])>Math.abs(A[p][k]))p=i;
+    if(p!==k){[A[k],A[p]]=[A[p],A[k]];[b[k],b[p]]=[b[p],b[k]];}
+    const piv=A[k][k];
+    for(let i=k+1;i<n;i++){const f=A[i][k]/piv;if(!f)continue;
+      for(let j=k;j<n;j++)A[i][j]-=f*A[k][j];b[i]-=f*b[k];}}
+  const x=new Array(n).fill(0);
+  for(let i=n-1;i>=0;i--){let s=b[i];for(let j=i+1;j<n;j++)s-=A[i][j]*x[j];x[i]=s/A[i][i];}
+  return x;}
+function beamSolve(p,xv){
+  const N=p.nNodes,h=p.L/(N-1),ndof=2*N;
+  const K=Array.from({length:ndof},()=>new Array(ndof).fill(0));
+  const F=new Array(ndof).fill(0);
+  const c=p.EI/(h*h*h);
+  const ke=[[12*c,6*h*c,-12*c,6*h*c],[6*h*c,4*h*h*c,-6*h*c,2*h*h*c],
+            [-12*c,-6*h*c,12*c,-6*h*c],[6*h*c,2*h*h*c,-6*h*c,4*h*h*c]];
+  const q=p.deckWeight;
+  for(let e=0;e<N-1;e++){const dof=[2*e,2*e+1,2*(e+1),2*(e+1)+1];
+    for(let i=0;i<4;i++)for(let j=0;j<4;j++)K[dof[i]][dof[j]]+=ke[i][j];
+    F[dof[0]]+=q*h/2;F[dof[1]]+=q*h/12;F[dof[2]]+=q*h/2;F[dof[3]]-=q*h/12;}
+  const nodeOf=p.floats.map(f=>Math.round(f.x/h));
+  const Kz=p.floats.map(f=>RHO*G*f.len*f.B);
+  const draft0=p.floats.map((f,i)=>f.m*G/Kz[i]);
+  p.floats.forEach((f,i)=>{K[2*nodeOf[i]][2*nodeOf[i]]+=Kz[i];});
+  if(xv!=null&&xv>=0&&xv<=p.L){const xi=Math.min(N-2,Math.floor(xv/h));
+    const a=(xv-xi*h)/h;F[2*xi]+=p.P*(1-a);F[2*(xi+1)]+=p.P*a;}
+  const cons=new Set([0,2*(N-1)]),free=[];
+  for(let d=0;d<ndof;d++)if(!cons.has(d))free.push(d);
+  const n=free.length;
+  const Kr=Array.from({length:n},(_,i)=>free.map(d=>K[free[i]][d]));
+  const Fr=free.map(d=>F[d]),ur=solve(Kr,Fr),u=new Array(ndof).fill(0);
+  free.forEach((d,i)=>{u[d]=ur[i];});
+  const w=[],th=[];for(let i=0;i<N;i++){w.push(u[2*i]);th.push(u[2*i+1]);}
+  const endR=[0,1].map(k=>{const d=k===0?0:2*(N-1);let s=F[d];
+    for(let j=0;j<ndof;j++)s-=K[d][j]*u[j];return s;});
+  const floats=p.floats.map((f,i)=>{const R=Kz[i]*w[nodeOf[i]];
+    return{x:f.x,len:f.len,B:f.B,Tmax:f.Tmax,m:f.m,node:nodeOf[i],Kz:Kz[i],
+      draft0:draft0[i],R,draft:draft0[i]+R/Kz[i]};});
+  const Mnode=new Array(N).fill(0);
+  // w 向下为正,下垂正弯矩对应 w″<0,故 M=-EI·w″
+  for(let i=1;i<N-1;i++)Mnode[i]=-p.EI*(w[i-1]-2*w[i]+w[i+1])/(h*h);
+  const xs=Array.from({length:N},(_,i)=>i*h);
+  return{xs,w,th,Mnode,floats,endR,h};
+}
+function heelAnalysis(floats,p,v,xv){
+  const raw=floats.map(f=>{
+    const d=f.draft,H=f.Tmax+0.45;
+    const GM=d/2+(f.B*f.B)/(12*d)-H/2;
+    const Delta=RHO*G*f.len*f.B*d;
+    const Fp=0.5*RHO*CDc*(f.B*d)*v*v;
+    const Fd=0.5*RHO*CDc*(f.B*p.deckH)*v*v;
+    let Fv=0;if(xv!=null&&Math.abs(xv-f.x)<=(f.len+6)/2)Fv=0.5*RHO*CDc*p.vehicleSideArea*v*v;
+    const Mo=Fp*(d/2)+Fd*p.deckSideZ+Fv*p.vehicleSideZ;
+    return{...f,GM,Delta,Fp,Fdeck:Fd,Fveh:Fv,Ftot:Fp+Fd+Fv,Mo};});
+  const MR0=raw.reduce((s,t)=>s+t.Delta*t.GM,0);
+  const MO=raw.reduce((s,t)=>s+t.Mo,0);
+  const phi=MO>0?MO/MR0:0;
+  const per=raw.map(t=>{const phiLim=Math.max(1e-4,Math.atan2(Math.max(0,t.Tmax-t.draft),t.B/2));
+    const ps=Math.min(phi,phiLim);
+    return{...t,phi,phiLim,
+      dDn:t.draft+(t.B/2)*Math.sin(ps),dUp:t.draft-(t.B/2)*Math.sin(ps),
+      capsized:phi>=phiLim};});
+  const MrLimSum=per.reduce((s,t)=>s+t.Delta*t.GM*Math.sin(t.phiLim),0);
+  const Ksys=MO>0?MrLimSum/MO:Infinity;
+  return per.map(t=>({...t,K_sys:Ksys,phiSys:phi,MO_total:MO}));
+}
+function fullState(p,xv,v){
+  const beam=beamSolve(p,xv),heel=heelAnalysis(beam.floats,p,v,xv);
+  let Mmax=-Infinity,MmaxX=0,dmax=0,dmaxIdx=0,dDnMax=0,dDnIdx=0;
+  beam.Mnode.forEach((m,i)=>{if(m>Mmax){Mmax=m;MmaxX=beam.xs[i];}});
+  heel.forEach((f,i)=>{if(f.draft>dmax){dmax=f.draft;dmaxIdx=i;}
+    if(f.dDn>dDnMax){dDnMax=f.dDn;dDnIdx=i;}});
+  const Ksys=heel.length?heel[0].K_sys:Infinity,phiSys=heel.length?heel[0].phiSys:0;
+  const draftLimitHit=heel.findIndex(f=>f.draft>=f.Tmax-1e-6);
+  const edgeLimitHit=heel.findIndex(f=>f.capsized);
+  const capsizeHit=(Ksys<=1)?(edgeLimitHit>=0?edgeLimitHit:dDnIdx):-1;
+  return{beam,heel,Mmax,MmaxX,dmax,dmaxIdx,dDnMax,dDnIdx,
+    Kmin:Ksys,KminIdx:dDnIdx,K_sys:Ksys,phiSys,draftLimitHit,edgeLimitHit,capsizeHit};
+}
+
+/* ================= 应用状态 ================= */
+const app={xv:null,v:0,P:650000,hasVehicle:false};
+const cssVar=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+// 无头/异常环境下 CSS 变量可能为空,提供回退色板保证始终可辨
+const FALLBACK={
+  '--bg':'#f4f7fb','--fg':'#16233a','--panel':'#ffffff','--line':'#d7e0ec','--muted':'#5b6b82',
+  '--accent':'#1d6fd6','--accent-soft':'#e3eefc','--water':'#3f9bd8','--water2':'#7cc2ec',
+  '--deck':'#4a5a70','--float':'#e08a2e','--float2':'#f4b869','--danger':'#d8392f',
+  '--warn':'#e8920c','--ok':'#1f9d57','--moment':'#7a3fd6','--shore':'#9a8468'
+};
+const cv=n=>cssVar(n)||FALLBACK[n]||'#333';
+let mainScope,sectScope;
+
+/* ================= Paper.js 主视图 ================= */
+paper.install(window);
+window.addEventListener('load',()=>{
+  const cMain=document.getElementById('main'),cSect=document.getElementById('sect');
+  mainScope=paper.setup(cMain);
+  // 显式同步画布像素尺寸到 view;浏览器里优先取 CSS 实际渲染尺寸
+  const mw=cMain.clientWidth||cMain.width||1100, mh=cMain.clientHeight||cMain.height||470;
+  mainScope.view.viewSize=new paper.Size(mw,mh);
+  sectScope=new paper.PaperScope(); sectScope.setup(cSect);
+  const sw=cSect.clientWidth||cSect.width||600, sh=cSect.clientHeight||cSect.height||210;
+  sectScope.view.viewSize=new sectScope.Size(sw,sh);
+  bindUI(); render();
+  paper.view.onFrame=()=>{ if(waterLayer) tickWater(); };
+});
+
+let waterLayer=null, flowArrows=[], waterTime=0;
+function tickWater(){
+  waterTime+=0.016*Math.max(0.3,app.v+0.25);
+  if(flowArrows.length){
+    const speed=20+app.v*26;
+    const span=flowArrows[0]._maxX-flowArrows[0]._minX;
+    const step=speed*0.016;
+    flowArrows.forEach(a=>{
+      let rel=a.position.x-a._minX+step;
+      rel=((rel%span)+span)%span;              // 取模,严格保持在河面界内循环
+      a.position.x=a._minX+rel;
+    });
+  }
+}
+
+/* 主场景几何映射:米 -> 像素。垂直分区:顶部载荷标注 → 桥面 → 浮箱跨水线 → 水体 → 弯矩图 */
+function mainGeom(){
+  const w=mainScope.view.size.width,h=mainScope.view.size.height;
+  const mL=52,mR=52;                                // 左右边距(容纳岸台)
+  const waterY=h*0.46;                              // 水线 y(浮箱被它穿过)
+  const deckY=waterY-46;                            // 桥面基准 y(浮箱顶贴近桥面)
+  const momentTop=h-132, momentH=104;               // 弯矩面板
+  const sx=(w-mL-mR)/PARAMS.L;                      // x 比例 px/m
+  const X=x=>mL+x*sx;
+  const sy=22;                                      // 挠度放大 px/m(竖直)
+  return{w,h,mL,mR,waterY,deckY,momentTop,momentH,sx,sy,X};
+}
+
+function render(){
+  renderMain(); renderSect(); renderReadouts();
+}
+
+let mainTool=null, mainVehicleHit=null, mainGeomCache=null, mainDragging=false;
+function setCursor(c){const el=mainScope&&mainScope.view&&mainScope.view.element;if(el)el.style.cursor=c;}
+function ensureTool(){
+  if(mainTool)return mainTool;
+  mainTool=new paper.Tool();
+  mainTool.onMouseDown=e=>{
+    if(mainVehicleHit&&mainVehicleHit.hitTest(e.point)){
+      mainDragging=true;setCursor('grabbing');
+    }
+  };
+  mainTool.onMouseDrag=e=>{
+    if(!mainDragging||!mainGeomCache)return;
+    const g=mainGeomCache;
+    const xm=Math.max(0,Math.min(PARAMS.L,(e.point.x-g.mL)/g.sx));
+    app.xv=Math.round(xm*4)/4;app.hasVehicle=true;
+    document.getElementById('pos').value=app.xv;
+    document.getElementById('posVal').textContent=app.xv.toFixed(1);
+    render();
+  };
+  mainTool.onMouseUp=()=>{if(mainDragging){mainDragging=false;setCursor('default');}};
+  mainTool.onMouseMove=e=>{
+    setCursor((mainVehicleHit&&mainVehicleHit.hitTest(e.point))?'grab':'');
+  };
+  return mainTool;
+}
+
+function renderMain(){
+  mainScope.activate();
+  const proj=mainScope.project; proj.clear();
+  mainVehicleHit=null;
+  waterLayer=null; flowArrows=[];
+  const g=mainGeom(); mainGeomCache=g; ensureTool();
+  const C={bg:cv('--bg'),fg:cv('--fg'),muted:cv('--muted'),line:cv('--line'),
+    water:cv('--water'),water2:cv('--water2'),deck:cv('--deck'),
+    float:cv('--float'),float2:cv('--float2'),danger:cv('--danger'),
+    warn:cv('--warn'),moment:cv('--moment'),shore:cv('--shore'),accent:cv('--accent')};
+  const p={...PARAMS,P:app.P};
+  const st=fullState(p,app.hasVehicle?app.xv:null,app.v);
+  const{beam,heel}=st;
+  const defl=i=>beam.w[i]*g.sy;                    // 节点向下挠度 px
+
+  /* ---- 两岸桥台(从桥面支承到水底) ---- */
+  const bankW=34;
+  [0,1].forEach(side=>{
+    const x0=side? g.X(PARAMS.L):g.X(0);
+    const r=new paper.Rectangle(side?x0:x0-bankW,g.deckY-8,bankW,g.momentTop-g.deckY+10);
+    const bk=new paper.Path.Rectangle(r);bk.fillColor=C.shore;bk.opacity=.5;
+    const tri=new paper.Path({segments:[
+      new paper.Point(x0,g.deckY),
+      new paper.Point(x0+(side?14:-14),g.deckY+16),
+      new paper.Point(x0+(side?2:-2),g.deckY+16)],closed:true});
+    tri.fillColor=C.deck;
+  });
+
+  /* ---- 水体(水线到弯矩面板之上) ---- */
+  const waterTop=g.waterY, waterBottom=g.momentTop-8;
+  const wr=new paper.Rectangle(g.X(0)-bankW,waterTop,g.X(PARAMS.L)+2*bankW,waterBottom-waterTop);
+  const wrect=new paper.Path.Rectangle(wr);
+  wrect.fillColor={gradient:{stops:[C.water2,C.water]},origin:[0,waterTop],destination:[0,waterBottom]};
+  wrect.opacity=.45;
+  // 水面波纹线
+  const wave=new paper.Path(); wave.strokeColor=C.water; wave.strokeWidth=1.6;
+  for(let px=g.X(0)-bankW;px<=g.X(PARAMS.L)+bankW;px+=6){
+    const yy=waterTop+Math.sin((px+waterTime*60)*0.05)*2.2;
+    wave.add(new paper.Point(px,yy));
+  }
+  // 水流箭头(速度越大越密越快),沿河面均布并循环
+  const minX=g.X(0)-bankW,maxX=g.X(PARAMS.L)+bankW,span=maxX-minX;
+  const nArr=Math.round(4+app.v*5);
+  for(let k=0;k<nArr;k++){
+    const ax=minX+((k+0.5)*span/nArr);
+    const ay=waterTop+20+(k%3)*22;
+    const ar=new paper.Path({segments:[[0,0],[11,0],[7,-4.5],[11,0],[7,4.5]],closed:false});
+    ar.strokeColor=C.water;ar.strokeWidth=2; ar.opacity=.9;
+    ar.position=new paper.Point(ax,ay);
+    ar._minX=minX; ar._maxX=maxX;
+    flowArrows.push(ar);
+  }
+  waterLayer=proj.activeLayer;
+
+  /* ---- 浮箱:按真实米制竖直比例,水线穿过箱体;随节点挠度整体下沉 ----
+     浮箱几何高取 Hbox=Tmax+0.45(干舷),浸水段=吃水 draft,顶部贴桥面 */
+  const vsy=46;                                      // 浮箱竖直 px/m(独立于桥面挠度放大)
+  heel.forEach((f,i)=>{
+    const ni=f.node;
+    const sink=defl(ni);                             // 桥面节点下沉(放大后)
+    const cx=g.X(f.x), wpx=f.len*g.sx;
+    const Hbox=(f.Tmax+0.45)*vsy;                   // 箱体总高 px
+    const boxTop=g.waterY+Hbox-(f.Tmax*vsy)+sink;   // 使吃水限 Tmax 恰好落在水线+sink
+    const boxBottom=boxTop+Hbox;
+    const over=f.draft>=f.Tmax-1e-6;
+    // 箱体
+    const box=new paper.Path.Rectangle(new paper.Rectangle(cx-wpx/2,boxTop,wpx,Hbox));
+    box.fillColor=over?C.danger:C.float;box.strokeColor=C.float2;box.strokeWidth=1;box.opacity=.95;
+    // 浸水段(水线到箱底,随下沉移动),半透明深蓝覆盖
+    const wetTop=g.waterY+sink;
+    if(boxBottom>wetTop){
+      const wet=new paper.Path.Rectangle(new paper.Rectangle(cx-wpx/2,wetTop,wpx,boxBottom-wetTop));
+      wet.fillColor=C.water;wet.opacity=.42;
+    }
+    // 吃水限值刻度线(甲板底 = 箱顶)
+    const lim=new paper.Path({segments:[
+      new paper.Point(cx-wpx/2-5,boxTop),new paper.Point(cx+wpx/2+5,boxTop)]});
+    lim.strokeColor=over?C.danger:C.muted;lim.dashArray=[4,3];lim.strokeWidth=1;
+    // 编号 + 吃水值
+    new paper.PointText({point:new paper.Point(cx,boxTop-5),content:'#'+i,
+      fillColor:C.muted,font:'11px sans-serif',justification:'center'});
+    new paper.PointText({point:new paper.Point(cx,boxBottom+13),
+      content:f.draft.toFixed(2)+'m',fillColor:over?C.danger:C.muted,
+      font:'10px sans-serif',justification:'center'});
+  });
+
+  /* ---- 桥面板(沿挠度曲线的闭合多边形) ---- */
+  const halfH=10;
+  const deckPts=[];
+  beam.xs.forEach((x,i)=>deckPts.push(new paper.Point(g.X(x),g.deckY+defl(i)-halfH)));
+  for(let i=beam.xs.length-1;i>=0;i--)
+    deckPts.push(new paper.Point(g.X(beam.xs[i]),g.deckY+defl(i)+halfH));
+  const deck=new paper.Path({segments:deckPts,closed:true});
+  deck.fillColor=C.deck; deck.opacity=.9;
+
+  /* ---- 车辆(用 Group 管理,标记命中热区) ---- */
+  if(app.hasVehicle){
+    const idx=Math.round(app.xv/beam.h);
+    const cy=g.deckY+defl(idx)-halfH;
+    const cx=g.X(app.xv);
+    const grp=new paper.Group();
+    const body=new paper.Path.Rectangle(new paper.Rectangle(cx-16,cy-26,32,16));
+    body.fillColor=C.accent;
+    const cab=new paper.Path.Rectangle(new paper.Rectangle(cx-6,cy-36,16,10));
+    cab.fillColor=C.accent;cab.opacity=.85;
+    [[-10,-8],[10,-8]].forEach(([dx,dy])=>{
+      const wh=new paper.Path.Circle({center:new paper.Point(cx+dx,cy+dy),radius:5});
+      wh.fillColor=C.fg;
+    });
+    const arr=new paper.Path({segments:[[cx,cy-58],[cx,cy-40],[cx-4,cy-46],[cx,cy-40],[cx+4,cy-46]]});
+    arr.strokeColor=C.danger;arr.strokeWidth=2;
+    new paper.PointText({point:new paper.Point(cx,cy-64),content:(app.P/1000)+' kN',
+      fillColor:C.danger,font:'bold 11px sans-serif',justification:'center'});
+    // 透明大热区,覆盖车身便于触摸/鼠标抓取
+    const hit=new paper.Path.Rectangle(new paper.Rectangle(cx-26,cy-66,52,82));
+    hit.fillColor=new paper.Color(1,1,1,0.001);
+    hit._vehicleHit=true;
+    mainVehicleHit=hit;
+  }
+
+  /* ---- 弯矩曲线(下方独立面板,下垂弯矩向上画) ---- */
+  const panelTop=g.momentTop, mbH=g.momentH;
+  const panelW=g.X(PARAMS.L)-g.X(0);
+  const pp=new paper.Path.Rectangle(new paper.Rectangle(g.X(0),panelTop,panelW,mbH));
+  pp.fillColor=C.bg;pp.strokeColor=C.line;pp.strokeWidth=1;
+  new paper.PointText({point:new paper.Point(g.X(0)+8,panelTop+14),content:'弯矩 M (kN·m) — 车压跨处隆起',
+    fillColor:C.muted,font:'11px sans-serif'});
+  const Mmax=Math.max(1,...beam.Mnode.map(v=>Math.abs(v)));
+  const baseY=panelTop+mbH-22;
+  // 零线
+  const zero=new paper.Path({segments:[new paper.Point(g.X(0),baseY),new paper.Point(g.X(PARAMS.L),baseY)]});
+  zero.strokeColor=C.line;zero.strokeWidth=1;
+  const mpath=new paper.Path();mpath.strokeColor=C.moment;mpath.strokeWidth=2.4;
+  beam.Mnode.forEach((m,i)=>{
+    const px=g.X(beam.xs[i]),py=baseY-(m/Mmax)*(mbH-40);
+    mpath.add(new paper.Point(px,py));
+  });
+  // 填充
+  const fill=mpath.clone();fill.add(new paper.Point(g.X(PARAMS.L),baseY));
+  fill.add(new paper.Point(g.X(0),baseY));fill.closePath();
+  fill.fillColor=new paper.Color(C.moment);fill.opacity=.15;fill.strokeWidth=0;
+  // 峰值标注
+  const pi=beam.Mnode.indexOf(Math.max(...beam.Mnode));
+  new paper.PointText({point:new paper.Point(g.X(beam.xs[pi]),baseY-(beam.Mnode[pi]/Mmax)*(mbH-40)-7),
+    content:(st.Mmax/1000).toFixed(0)+' kN·m',fillColor:C.moment,
+    font:'bold 11px sans-serif',justification:'center'});
+  // 桥轴刻度
+  for(let x=0;x<=PARAMS.L;x+=7){
+    new paper.Path({segments:[new paper.Point(g.X(x),baseY),new paper.Point(g.X(x),baseY+4)],strokeColor:C.muted,strokeWidth:1});
+    new paper.PointText({point:new paper.Point(g.X(x),baseY+16),content:x+'m',fillColor:C.muted,
+      font:'10px sans-serif',justification:'center'});
+  }
+}
+
+/* ================= Paper.js 横剖面图 ================= */
+function renderSect(){
+  sectScope.activate();const proj=sectScope.project;proj.clear();
+  const C={fg:cv('--fg'),muted:cv('--muted'),line:cv('--line'),water:cv('--water'),
+    water2:cv('--water2'),float:cv('--float'),float2:cv('--float2'),danger:cv('--danger'),
+    warn:cv('--warn'),deck:cv('--deck'),accent:cv('--accent')};
+  const p={...PARAMS,P:app.P};
+  const st=fullState(p,app.hasVehicle?app.xv:null,app.v);
+  const fi=st.dDnIdx, f=st.heel[fi];
+  const view=sectScope.view, W=view.size.width,H=view.size.height;
+  const cx=W/2, waterY=H*0.34;
+  const s=Math.min(46,(W-120)/Math.max(f.B,2));       // px/m
+  // 水体(固定,不随桥转)
+  const wr=new sectScope.Path.Rectangle(new paper.Rectangle(8,waterY,W-16,H-waterY-24));
+  wr.fillColor={gradient:{stops:[C.water2,C.water]},origin:[0,waterY],destination:[0,H-24]};wr.opacity=.5;
+  new sectScope.PointText({point:new paper.Point(12,waterY-8),content:'上游 ↑',fillColor:C.muted,font:'11px sans-serif'});
+  new sectScope.PointText({point:new paper.Point(W-12,waterY-8),content:'下游 ↓',fillColor:C.muted,font:'11px sans-serif',justification:'right'});
+  // 先以局部坐标(原点=水线面中心)构建子项,再整体平移+绕原点旋转
+  const Bpx=f.B*s, dpx=f.draft*s, Tpx=f.Tmax*s;
+  const freeboardPx=Math.max(0,(f.Tmax-f.draft))*s;
+  const boxTop=-(freeboardPx+4), boxBottom=(f.Tmax+0.35)*s;
+  const over=f.draft>=f.Tmax-1e-6;
+  const items=[];
+  const box=new sectScope.Path.Rectangle(new paper.Rectangle(-Bpx/2,boxTop,Bpx,boxBottom-boxTop));
+  box.fillColor=over?C.danger:C.float;box.strokeColor=C.float2;box.strokeWidth=1;items.push(box);
+  const wet=new sectScope.Path.Rectangle(new paper.Rectangle(-Bpx/2,0,Bpx,dpx));
+  wet.fillColor=C.water;wet.opacity=.4;items.push(wet);
+  const lim=new sectScope.Path({segments:[
+    new paper.Point(-Bpx/2-7,Tpx),new paper.Point(Bpx/2+7,Tpx)],
+    strokeColor:C.danger,strokeWidth:1.3,dashArray:[4,3]});items.push(lim);
+  const limTxt=new sectScope.PointText({point:new paper.Point(Bpx/2+12,Tpx+3),content:'吃水限',
+    fillColor:C.danger,font:'10px sans-serif'});items.push(limTxt);
+  const deckTopY=-(freeboardPx+13);
+  const deck=new sectScope.Path.Rectangle(new paper.Rectangle(-Bpx/2-12,deckTopY,Bpx+24,9));
+  deck.fillColor=C.deck;items.push(deck);
+  const grp=new sectScope.Group(items);
+  grp.pivot=new paper.Point(0,0);                 // 绕水线面中心转
+  grp.position=new paper.Point(cx,waterY);
+  grp.rotate(-f.phi*180/Math.PI,new paper.Point(0,0));  // 下游(右)下沉→顺时针
+  // 水流箭头(固定在水中)
+  const nA=Math.max(2,Math.round(app.v*3));
+  for(let k=0;k<nA;k++){
+    const ay=waterY+18+k*18;
+    const ar=new sectScope.Path({segments:[[-11,0],[7,0],[1,-5],[7,0],[1,5]],
+      strokeColor:C.fg,strokeWidth:1.4,opacity:.6});
+    ar.position=new paper.Point(34+(k%2)*18,ay);
+  }
+  const phiLimDeg=Math.max(0.05,f.phiLim*180/Math.PI);
+  new sectScope.PointText({point:new paper.Point(12,H-8),
+    content:`最危险浮箱 #${fi}  宽 B=${f.B}m  吃水=${f.draft.toFixed(2)}m  限值=${f.Tmax}m  临界角 φ限=${phiLimDeg.toFixed(1)}°`,
+    fillColor:C.muted,font:'11px sans-serif'});
+  document.getElementById('sectHint').textContent=
+    `横倾角 φ=${(f.phi*180/Math.PI).toFixed(2)}°(向下游),下游边缘吃水 ${f.dDn.toFixed(2)}m / 上游 ${f.dUp.toFixed(2)}m`+
+    (f.capsized?' —— 下游边缘已没入甲板底,达到倾覆临界!':'');
+}
+
+/* ================= 读数面板 ================= */
+function renderReadouts(){
+  const p={...PARAMS,P:app.P};
+  const st=fullState(p,app.hasVehicle?app.xv:null,app.v);
+  document.getElementById('rM').textContent=(st.Mmax/1000).toFixed(1);
+  document.getElementById('rMx').textContent='x='+st.MmaxX.toFixed(1)+'m';
+  document.getElementById('rD').textContent=st.dmax.toFixed(3);
+  document.getElementById('rDx').textContent='浮箱 #'+st.dmaxIdx;
+  const Kv=document.getElementById('rKv');
+  Kv.innerHTML=isFinite(st.K_sys)?st.K_sys.toFixed(2):'∞';
+  Kv.style.color=st.K_sys<1?cv('--danger'):(st.K_sys<1.5?cv('--warn'):cv('--fg'));
+  document.getElementById('rPhi').textContent=(st.phiSys*180/Math.PI).toFixed(2);
+  const Ftot=st.heel.reduce((a,t)=>a+t.Ftot,0);
+  document.getElementById('rF').textContent=(Ftot/1000).toFixed(1);
+  document.getElementById('rED').textContent=st.dDnMax.toFixed(3);
+  document.getElementById('rEDx').textContent='浮箱 #'+st.dDnIdx;
+  // 状态
+  const box=document.getElementById('status'),tT=document.getElementById('statusT'),tB=document.getElementById('statusB');
+  box.className='status ';
+  if(st.capsizeHit>=0){
+    box.classList.add('danger');
+    tT.textContent='倾覆临界!下游侧先没水(浮箱 #'+st.capsizeHit+')';
+    tB.textContent=`抗倾覆系数 K=${st.K_sys.toFixed(2)}≤1,水流倾覆力矩已超过临界复原力矩。降低流速或卸载可恢复。`;
+  }else if(st.draftLimitHit>=0){
+    box.classList.add('warn');
+    tT.textContent='吃水超限:浮箱 #'+st.draftLimitHit+' 已达设计吃水限值';
+    tB.textContent=`最深吃水 ${st.dmax.toFixed(2)}m 触及干舷限值;继续加载或提速将首先从该节失稳。当前 K=${isFinite(st.K_sys)?st.K_sys.toFixed(2):'∞'}。`;
+  }else if(st.K_sys<1.5){
+    box.classList.add('warn');
+    tT.textContent='接近倾覆临界(K<1.5)';
+    tB.textContent=`横倾角 ${(st.phiSys*180/Math.PI).toFixed(2)}°,下游边缘吃水 ${st.dDnMax.toFixed(2)}m,请关注流速。`;
+  }else{
+    box.classList.add('ok');
+    tT.textContent=app.hasVehicle?'承载正常 · 干舷充足':'空载 · 状态正常';
+    tB.textContent=app.hasVehicle
+      ?`车辆位于 x=${app.xv.toFixed(1)}m,各浮箱浮力与载荷平衡,最大弯矩 ${(st.Mmax/1000).toFixed(0)}kN·m。`
+      :'当前无车辆载荷,各浮箱仅承担桥面自重,干舷充足。';
+  }
+  // 浮箱表
+  const tb=document.getElementById('ftbody');tb.innerHTML='';
+  st.heel.forEach((f,i)=>{
+    const util=f.draft/f.Tmax,cls=util>=1?'crit':(util>=0.85?'hot':'');
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>#${i} (x=${f.x}m)</td><td>${f.draft.toFixed(2)}</td><td>${f.Tmax}</td>
+      <td><div class="bar ${cls}"><i style="width:${Math.min(100,util*100).toFixed(0)}%"></i></div>${(util*100).toFixed(0)}%</td>`;
+    tb.appendChild(tr);
+  });
+}
+
+/* ================= UI 绑定 ================= */
+function bindUI(){
+  const vel=document.getElementById('vel'),pos=document.getElementById('pos'),load=document.getElementById('load');
+  vel.addEventListener('input',e=>{app.v=+e.target.value;
+    document.getElementById('velVal').textContent=app.v.toFixed(2);render();});
+  pos.addEventListener('input',e=>{app.xv=+e.target.value;app.hasVehicle=true;
+    document.getElementById('posVal').textContent=app.xv.toFixed(1);render();});
+  load.addEventListener('input',e=>{app.P=+e.target.value*1000;
+    document.getElementById('loadVal').textContent=e.target.value;render();});
+  document.getElementById('btnEmpty').onclick=()=>{app.hasVehicle=false;app.xv=null;
+    pos.value=0;document.getElementById('posVal').textContent='0.0';render();};
+  document.getElementById('btnBank').onclick=()=>{app.hasVehicle=true;app.xv=1;
+    pos.value=1;document.getElementById('posVal').textContent='1.0';render();};
+  document.getElementById('btnMid').onclick=()=>{app.hasVehicle=true;app.xv=21;
+    pos.value=21;document.getElementById('posVal').textContent='21.0';render();};
+  let rt;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(render,120);});
+}
+</script>
+</body>
+</html>
