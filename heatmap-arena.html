@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>赛场热区分布图 · 坐标流回放</title>
+<style>
+  :root {
+    --bg: #0d1420;
+    --panel: #16202f;
+    --panel-2: #1d2a3d;
+    --border: #2b3c54;
+    --fg: #e8eef7;
+    --muted: #93a4bd;
+    --accent: #5ab0ff;
+    --accent-2: #ffb454;
+    --team-a: #ff6b6b;
+    --team-b: #4dabf7;
+    --good: #51cf66;
+    --warn: #ff8787;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg: #eef2f7; --panel: #ffffff; --panel-2: #f4f7fb; --border: #d3dce8;
+      --fg: #1c2735; --muted: #5c6c82; --accent: #1971c2; --accent-2: #e8590c;
+      --team-a: #e03131; --team-b: #1971c2; --good: #2f9e44; --warn: #c92a2a;
+      color-scheme: light;
+    }
+  }
+  :root[data-theme="dark"] { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg); color: var(--fg);
+    font: 13px/1.5 "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  header {
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    padding: 10px max(16px, env(safe-area-inset-left)) 10px max(16px, env(safe-area-inset-right));
+    background: var(--panel); border-bottom: 1px solid var(--border);
+  }
+  header h1 { font-size: 15px; margin: 0; font-weight: 650; letter-spacing: .3px; }
+  .badge {
+    font-size: 11px; padding: 2px 8px; border-radius: 999px;
+    border: 1px solid var(--border); color: var(--muted); background: var(--panel-2);
+  }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .seg button {
+    appearance: none; border: 0; background: var(--panel-2); color: var(--muted);
+    padding: 5px 12px; font: inherit; cursor: pointer; border-right: 1px solid var(--border);
+  }
+  .seg button:last-child { border-right: 0; }
+  .seg button.on { background: var(--accent); color: #fff; font-weight: 600; }
+  .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  main { position: relative; flex: 1; min-height: 0; }
+  #pixi-host { position: absolute; inset: 0; }
+  #pixi-host canvas { display: block; }
+  .panel-ui {
+    position: absolute; background: color-mix(in srgb, var(--panel) 92%, transparent);
+    border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
+    backdrop-filter: blur(6px); pointer-events: auto;
+  }
+  #legend { top: 12px; left: max(12px, env(safe-area-inset-left)); max-width: 230px; }
+  #legend h2, #readout h2 { margin: 0 0 6px; font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .6px; }
+  .ramp { height: 10px; border-radius: 5px; background: linear-gradient(90deg, #1b3b6f, #2a9d8f, #e9c46a, #f4a261, #e63946); border: 1px solid var(--border); }
+  .ramp-labels { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; margin-top: 2px; }
+  .legend-row { display: flex; align-items: center; gap: 7px; margin-top: 7px; color: var(--muted); font-size: 12px; }
+  .swatch { width: 14px; height: 14px; border-radius: 3px; border: 1px solid var(--border); flex: none; }
+  #readout { top: 12px; right: max(12px, env(safe-area-inset-right)); min-width: 218px; display: none; }
+  #readout.show { display: block; }
+  #readout table { border-collapse: collapse; width: 100%; }
+  #readout td { padding: 3px 0; font-size: 12px; }
+  #readout td:first-child { color: var(--muted); }
+  #readout td:last-child { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  #readout .note { margin-top: 6px; font-size: 11px; color: var(--muted); }
+  #timeline-bar {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center; gap: 8px 12px;
+    padding: 10px max(16px, env(safe-area-inset-left)) calc(10px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-right));
+    background: var(--panel); border-top: 1px solid var(--border);
+    flex: none;
+  }
+  #time-slider { grid-column: 1 / -1; grid-row: 2; width: 100%; min-width: 0; accent-color: var(--accent); }
+  #status-line { grid-column: 1 / -1; grid-row: 3; }
+  @media (max-width: 640px) {
+    #timeline-bar { grid-template-columns: auto 1fr; gap: 6px 10px; }
+    #timeline-bar .window-seg { justify-self: end; }
+  }
+  .play-btn {
+    appearance: none; border: 1px solid var(--border); background: var(--panel-2); color: var(--fg);
+    width: 34px; height: 34px; border-radius: 8px; cursor: pointer; font-size: 15px; flex: none;
+  }
+  .play-btn:hover { border-color: var(--accent); }
+  .time-label { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; font-size: 12px; }
+  .time-label b { color: var(--fg); }
+  .window-seg button { padding: 5px 10px; }
+  #status-line { font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .mode-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+  .mode-dot.on { background: var(--warn); }
+  .mode-dot.off { background: var(--good); }
+  @media (max-width: 640px) {
+    header { gap: 8px; padding: 8px 12px; }
+    header h1 { font-size: 14px; width: 100%; }
+    .panel-ui { padding: 8px 10px; max-width: 188px; }
+    #legend .legend-row:nth-of-type(4) { display: none; }
+    #readout { min-width: 178px; max-width: calc(100vw - 24px); }
+    .time-label, #status-line { font-size: 11px; }
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "pixi.js": "https://cdn.jsdelivr.net/npm/pixi.js@8.22.0/dist/pixi.min.mjs",
+    "pixi-viewport": "https://cdn.jsdelivr.net/npm/pixi-viewport@7.0.3/dist/pixi_viewport.js"
+  }
+}
+</script>
+</head>
+<body>
+<header>
+  <h1>赛场热区分布图</h1>
+  <span class="badge">内置坐标流 · 10Hz · 180s · 5v5</span>
+  <div class="seg" id="team-seg" role="group" aria-label="队伍筛选">
+    <button data-team="0" class="on">红队</button>
+    <button data-team="1">蓝队</button>
+    <button data-team="2">两队合计</button>
+  </div>
+  <div class="seg" id="mode-seg" role="group" aria-label="遮挡对照条件">
+    <button data-mode="none">无遮挡对照</button>
+    <button data-mode="occ" class="on">有遮挡</button>
+  </div>
+  <span id="mode-status" class="badge"><span class="mode-dot on"></span><span id="mode-text">有遮挡：连线被遮挡物截断的热区按比例削弱</span></span>
+</header>
+
+<main>
+  <div id="pixi-host"></div>
+  <div class="panel-ui" id="legend">
+    <h2>停留密度</h2>
+    <div class="ramp"></div>
+    <div class="ramp-labels"><span>低</span><span id="ramp-max">峰值 — s</span><span>高</span></div>
+    <div class="legend-row"><span class="swatch" style="background:#5a6472"></span>视野遮挡物（多边形）</div>
+    <div class="legend-row"><span class="swatch" style="background:var(--team-a)"></span>红队选手当前位置</div>
+    <div class="legend-row"><span class="swatch" style="background:var(--team-b)"></span>蓝队选手当前位置</div>
+    <div class="legend-row"><span class="swatch" style="background:transparent;border:1px dashed #ffd166"></span>虚/浅色描边格：存在被遮挡的视线（透明度=削弱程度）</div>
+    <div class="legend-row" style="margin-top:9px">滚轮/双指缩放 · 拖拽平移 · 点格子读数</div>
+  </div>
+  <div class="panel-ui" id="readout">
+    <h2>格子读数</h2>
+    <table>
+      <tr><td>网格坐标</td><td id="ro-cell">—</td></tr>
+      <tr><td>停留时间（原始）</td><td id="ro-dwell">—</td></tr>
+      <tr><td>被遮挡比例</td><td id="ro-occ">—</td></tr>
+      <tr><td>有效停留（当前模式）</td><td id="ro-eff">—</td></tr>
+      <tr><td>当前对照模式</td><td id="ro-mode">—</td></tr>
+    </table>
+    <div class="note">遮挡比例 = 被其他遮挡物挡住的连线数 / 总连线数；连线按与遮挡物多边形的交点判定。</div>
+  </div>
+</main>
+
+<div id="timeline-bar">
+  <button class="play-btn" id="play-btn" aria-label="播放/暂停">▶</button>
+  <input id="time-slider" type="range" min="0" max="170" step="1" value="0" aria-label="时间窗口起点（秒）">
+  <span class="time-label">窗口 <b id="win-label">0s – 10s</b></span>
+  <div class="seg window-seg" id="window-seg" role="group" aria-label="时间窗口长度">
+    <button data-win="10" class="on">10s</button>
+    <button data-win="20">20s</button>
+    <button data-win="40">40s</button>
+  </div>
+  <span id="status-line">拖动时间轴，热区随窗口滑动重新统计</span>
+</div>
+
+<script type="module">
+import { Application, Container, Graphics, Text, TextStyle, Color } from 'pixi.js';
+import { Viewport } from 'pixi-viewport';
+
+/* ============================== 几何：连线 × 遮挡物交点 ============================== */
+
+function cross(ax, ay, bx, by) { return ax * by - ay * bx; }
+
+function pointInPolygon(pt, poly) {
+  let inside = false;
+  const n = poly.length;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const a = poly[i], b = poly[j];
+    if ((a.y > pt.y) !== (b.y > pt.y) &&
+      pt.x < ((b.x - a.x) * (pt.y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  if (inside) return true;
+  for (let i = 0; i < n; i++) {
+    const a = poly[i], b = poly[(i + 1) % n];
+    const dx = b.x - a.x, dy = b.y - a.y, len2 = dx * dx + dy * dy;
+    if (len2 === 0) continue;
+    const t = ((pt.x - a.x) * dx + (pt.y - a.y) * dy) / len2;
+    if (t >= 0 && t <= 1 && Math.hypot(pt.x - (a.x + t * dx), pt.y - (a.y + t * dy)) < 1e-9) return true;
+  }
+  return false;
+}
+
+// 沿 a→b 找与多边形边的第一个交点（跳过起点自身邻域），无交点返回 null
+function segmentPolygonFirstHit(a, b, poly, skipStart = 1e-6) {
+  let bestT = Infinity, best = null;
+  const dx = b.x - a.x, dy = b.y - a.y;
+  for (let i = 0; i < poly.length; i++) {
+    const q1 = poly[i], q2 = poly[(i + 1) % poly.length];
+    const d2x = q2.x - q1.x, d2y = q2.y - q1.y;
+    const denom = cross(dx, dy, d2x, d2y);
+    if (denom === 0) continue;
+    const qpx = q1.x - a.x, qpy = q1.y - a.y;
+    const t = cross(qpx, qpy, d2x, d2y) / denom;
+    const u = cross(qpx, qpy, dx, dy) / denom;
+    if (t >= skipStart && t <= 1 && u >= 0 && u <= 1 && t < bestT) {
+      bestT = t; best = { x: a.x + t * dx, y: a.y + t * dy, t };
+    }
+  }
+  return best;
+}
+
+function polygonCentroid(poly) {
+  let area = 0, cx = 0, cy = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length];
+    const f = a.x * b.y - b.x * a.y;
+    area += f; cx += (a.x + b.x) * f; cy += (a.y + b.y) * f;
+  }
+  area *= 0.5;
+  if (Math.abs(area) < 1e-9) {
+    return { x: poly.reduce((s, p) => s + p.x, 0) / poly.length, y: poly.reduce((s, p) => s + p.y, 0) / poly.length };
+  }
+  return { x: cx / (6 * area), y: cy / (6 * area) };
+}
+
+function rotatedRect(cx, cy, w, h, angleDeg) {
+  const a = angleDeg * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+  return [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]]
+    .map(([x, y]) => ({ x: cx + x * ca - y * sa, y: cy + x * sa + y * ca }));
+}
+
+/**
+ * 单格遮挡比例：
+ * 对每个遮挡物 i，从其中心向热区格子中心引一条连线；若该连线在到达格子前
+ * 与【其他】遮挡物多边形产生交点，则该条视线被挡住。
+ * 格子中心落在遮挡物内部 → 比例 1。
+ * ratio = 被挡住的连线数 / 连线总数；热区按 (1 - ratio) 削弱。
+ */
+function cellOcclusionRatio(cellCenter, occluders) {
+  for (const occ of occluders) if (pointInPolygon(cellCenter, occ.poly)) return 1;
+  let blocked = 0;
+  for (let i = 0; i < occluders.length; i++) {
+    const a = occluders[i].center, b = cellCenter;
+    for (let j = 0; j < occluders.length; j++) {
+      if (j === i) continue;
+      if (segmentPolygonFirstHit(a, b, occluders[j].poly)) { blocked++; break; }
+    }
+  }
+  return occluders.length ? blocked / occluders.length : 0;
+}
+
+/* ============================== 内置坐标流回放包 ============================== */
+
+const FIELD = { width: 1050, height: 700 };
+const FPS = 10, DURATION = 180, FRAMES = FPS * DURATION, P = 5;
+
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+function centroidAX(t) {
+  const w = FIELD.width;
+  if (t < 60) return w * 0.22 + w * 0.42 * (t / 60);
+  if (t < 110) return w * 0.64 - w * 0.30 * ((t - 60) / 50);
+  return w * 0.34 + w * 0.48 * ((t - 110) / 70);
+}
+const centroidBX = (t) => FIELD.width - centroidAX(t);
+const centroidAY = (t) => FIELD.height * (0.5 + 0.18 * Math.sin(t / 22));
+const centroidBY = (t) => FIELD.height * (0.5 - 0.15 * Math.sin(t / 26 + 1.2));
+const ROLE = [[-120, 0], [-30, -150], [-30, 150], [90, -90], [90, 90]];
+
+function buildTracks(seed, isA) {
+  const rand = rng(seed), phase = Array.from({ length: P }, () => rand() * Math.PI * 2);
+  const data = new Float32Array(FRAMES * P * 2);
+  const cx = isA ? centroidAX : centroidBX, cy = isA ? centroidAY : centroidBY;
+  for (let f = 0; f < FRAMES; f++) {
+    const t = f / FPS;
+    for (let p = 0; p < P; p++) {
+      const ph = phase[p];
+      const wx = 46 * Math.sin(t * 0.45 + ph) + 22 * Math.sin(t * 1.1 + ph * 2);
+      const wy = 40 * Math.cos(t * 0.38 + ph * 1.7) + 20 * Math.sin(t * 0.9 + ph);
+      const x = Math.max(14, Math.min(FIELD.width - 14, cx(t) + ROLE[p][0] + wx));
+      const y = Math.max(14, Math.min(FIELD.height - 14, cy(t) + ROLE[p][1] + wy));
+      const idx = (f * P + p) * 2; data[idx] = x; data[idx + 1] = y;
+    }
+  }
+  return data;
+}
+const tracksA = buildTracks(0x5eeda01, true);
+const tracksB = buildTracks(0xb0bb02, false);
+const blockSize = FRAMES * P * 2;
+const TRACKS = new Float32Array(blockSize * 2);
+TRACKS.set(tracksA, 0); TRACKS.set(tracksB, blockSize);
+const teamOffset = [0, blockSize];
+
+/* ============================== 热区网格与遮挡预计算 ============================== */
+
+const CELL = 35;
+const COLS = Math.ceil(FIELD.width / CELL), ROWS = Math.ceil(FIELD.height / CELL);
+const cellCenter = (c, r) => ({ x: Math.min(c * CELL + CELL / 2, FIELD.width - CELL / 2), y: Math.min(r * CELL + CELL / 2, FIELD.height - CELL / 2) });
+
+// 四个视野遮挡物：旋转矩形，错落布置使彼此的连线可被第三方截断
+const OCC_DEFS = [
+  { x: 285, y: 205, w: 150, h: 46, ang: -28, label: '遮挡物 A' },
+  { x: 620, y: 470, w: 170, h: 50, ang: 24, label: '遮挡物 B' },
+  { x: 760, y: 175, w: 120, h: 44, ang: -12, label: '遮挡物 C' },
+  { x: 430, y: 560, w: 130, h: 42, ang: 35, label: '遮挡物 D' },
+];
+const OCCLUDERS = OCC_DEFS.map(d => {
+  const poly = rotatedRect(d.x, d.y, d.w, d.h, d.ang);
+  return { ...d, poly, center: polygonCentroid(poly) };
+});
+const occGrid = new Float32Array(COLS * ROWS);
+for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) occGrid[r * COLS + c] = cellOcclusionRatio(cellCenter(c, r), OCCLUDERS);
+
+function accumulate(f0, f1, teamFilter) {
+  const dwell = new Float32Array(COLS * ROWS), dt = 1 / FPS;
+  const teams = teamFilter === 2 ? [0, 1] : [teamFilter];
+  for (const team of teams) {
+    const base = teamOffset[team];
+    for (let f = f0; f < f1; f++) {
+      let idx = base + f * P * 2;
+      for (let p = 0; p < P; p++, idx += 2) {
+        const c = Math.min(COLS - 1, Math.floor(TRACKS[idx] / CELL));
+        const r = Math.min(ROWS - 1, Math.floor(TRACKS[idx + 1] / CELL));
+        dwell[r * COLS + c] += dt;
+      }
+    }
+  }
+  return dwell;
+}
+
+/* ============================== 状态与 UI 绑定 ============================== */
+
+const state = {
+  windowSec: 10, startSec: 0, team: 0, mode: 'occ',
+  playing: false, dwell: null, peak: 0, selected: null,
+};
+
+const $ = (id) => document.getElementById(id);
+const slider = $('time-slider');
+slider.max = DURATION - state.windowSec;
+
+function fmt(sec) { return `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`; }
+
+function bindSeg(containerId, onChange) {
+  $(containerId).addEventListener('click', (e) => {
+    const btn = e.target.closest('button'); if (!btn) return;
+    containerId === 'window-seg' ? state.windowSec = +btn.dataset.win
+      : containerId === 'team-seg' ? state.team = +btn.dataset.team
+      : state.mode = btn.dataset.mode;
+    $(containerId).querySelectorAll('button').forEach(b => b.classList.toggle('on', b === btn));
+    onChange();
+  });
+}
+bindSeg('team-seg', recompute);
+bindSeg('mode-seg', () => { updateModeBadge(); recompute(); });
+bindSeg('window-seg', () => {
+  slider.max = DURATION - state.windowSec;
+  state.startSec = Math.min(state.startSec, DURATION - state.windowSec);
+  slider.value = state.startSec;
+  recompute();
+});
+
+slider.addEventListener('input', () => { state.startSec = +slider.value; state.playing = false; $('play-btn').textContent = '▶'; recompute(); });
+$('play-btn').addEventListener('click', () => {
+  state.playing = !state.playing;
+  $('play-btn').textContent = state.playing ? '⏸' : '▶';
+});
+
+function updateModeBadge() {
+  const occ = state.mode === 'occ';
+  $('mode-status').innerHTML = occ
+    ? '<span class="mode-dot on"></span><span>有遮挡：连线被遮挡物截断的热区按比例削弱</span>'
+    : '<span class="mode-dot off"></span><span>无遮挡对照：显示原始停留密度</span>';
+}
+
+/* ============================== Pixi 场景 ============================== */
+
+const app = new Application();
+await app.init({ background: '#0f1826', antialias: true, resizeTo: $('pixi-host'), resolution: window.devicePixelRatio || 1, autoDensity: true });
+$('pixi-host').appendChild(app.canvas);
+
+const viewport = new Viewport({
+  screenWidth: app.screen.width, screenHeight: app.screen.height,
+  worldWidth: FIELD.width, worldHeight: FIELD.height, events: app.renderer.events,
+});
+app.stage.addChild(viewport);
+viewport.drag({ pressDrag: true }).wheel({ smooth: 5 }).pinch().decelerate({ friction: 0.92 })
+  .clamp({ direction: 'all' }).clampZoom({ minWidth: 320, minHeight: 220, maxWidth: FIELD.width * 3, maxHeight: FIELD.height * 3 });
+viewport.fit();
+window.__viewport = viewport; // 调试/自动化句柄
+window.addEventListener('resize', () => viewport.resize(app.screen.width, app.screen.height));
+
+const fieldLayer = new Graphics();   // 场地与标线（世界坐标）
+const heatLayer = new Graphics();    // 热区格子（世界坐标）
+const occLayer = new Graphics();     // 遮挡物多边形（世界坐标）
+const occLabelLayer = new Container(); // 遮挡物标签（持久对象，避免重复创建泄漏）
+const playerLayer = new Graphics();  // 选手圆点（世界坐标）
+const playerLabelLayer = new Container();
+const selectLayer = new Graphics();  // 选中格高亮（世界坐标）
+viewport.addChild(fieldLayer, heatLayer, occLayer, occLabelLayer, playerLayer, playerLabelLayer, selectLayer);
+
+const RAMP = [
+  [0.00, [27, 59, 111]], [0.25, [42, 157, 143]], [0.55, [233, 196, 106]],
+  [0.80, [244, 162, 97]], [1.00, [230, 57, 70]],
+];
+function rampColor(t) {
+  t = Math.max(0, Math.min(1, t));
+  for (let i = 1; i < RAMP.length; i++) {
+    if (t <= RAMP[i][0]) {
+      const [t0, c0] = RAMP[i - 1], [t1, c1] = RAMP[i];
+      const k = (t - t0) / (t1 - t0);
+      return [0, 1, 2].map(j => Math.round(c0[j] + (c1[j] - c0[j]) * k));
+    }
+  }
+  return RAMP.at(-1)[1];
+}
+
+function drawField() {
+  const g = fieldLayer;
+  g.rect(0, 0, FIELD.width, FIELD.height).fill({ color: 0x14351f });
+  g.rect(0, 0, FIELD.width, FIELD.height).stroke({ color: 0xdfe9f2, width: 2, alpha: 0.85 });
+  const line = (x1, y1, x2, y2) => g.moveTo(x1, y1).lineTo(x2, y2).stroke({ color: 0xdfe9f2, width: 1.5, alpha: 0.7 });
+  line(FIELD.width / 2, 0, FIELD.width / 2, FIELD.height);
+  g.circle(FIELD.width / 2, FIELD.height / 2, 82).stroke({ color: 0xdfe9f2, width: 1.5, alpha: 0.7 });
+  g.circle(FIELD.width / 2, FIELD.height / 2, 3).fill({ color: 0xdfe9f2, alpha: 0.7 });
+  for (const sx of [0, FIELD.width]) {
+    const dir = sx === 0 ? 1 : -1, px = sx;
+    g.rect(px, FIELD.height / 2 - 150, dir * 150, 300).stroke({ color: 0xdfe9f2, width: 1.5, alpha: 0.7 });
+    g.rect(px, FIELD.height / 2 - 70, dir * 55, 140).stroke({ color: 0xdfe9f2, width: 1.5, alpha: 0.7 });
+    g.circle(sx + dir * 95, FIELD.height / 2, 4).fill({ color: 0xdfe9f2, alpha: 0.7 });
+  }
+  // 淡网格，帮助对照热区格子位置
+  for (let c = 1; c < COLS; c++) g.moveTo(c * CELL, 0).lineTo(c * CELL, FIELD.height);
+  for (let r = 1; r < ROWS; r++) g.moveTo(0, r * CELL).lineTo(FIELD.width, r * CELL);
+  g.stroke({ color: 0xffffff, width: 0.5, alpha: 0.08 });
+}
+
+function drawOccluders() {
+  const g = occLayer;
+  g.clear();
+  for (const occ of OCCLUDERS) {
+    g.poly(occ.poly.map(p => [p.x, p.y]).flat())
+      .fill({ color: 0x5a6472, alpha: 0.92 })
+      .stroke({ color: 0xb8c4d4, width: 2, alpha: 0.9 });
+    // 中心点：所有视线连线的起点
+    g.circle(occ.center.x, occ.center.y, 4).fill({ color: 0xffe066 });
+    const t = new Text(occ.label, new TextStyle({ fill: 0xe8eef7, fontSize: 13, fontWeight: '600' }));
+    t.anchor.set(0.5); t.position.set(occ.center.x, occ.center.y);
+    occLabelLayer.addChild(t);
+  }
+}
+
+function drawHeat() {
+  const g = heatLayer;
+  g.clear();
+  const occ = state.mode === 'occ';
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const i = r * COLS + c, raw = state.dwell[i];
+      if (raw <= 0) continue;
+      const ratio = occGrid[i];
+      const effective = occ ? raw * (1 - ratio) : raw;
+      if (effective <= 0.001) continue;
+      // 颜色只由原始密度决定（峰值按原始值归一化），两对照条件下同格同色；
+      // 遮挡造成的削弱只通过透明度体现，便于直接对比
+      const t = state.peak > 0 ? raw / state.peak : 0;
+      const [cr, cg, cb] = rampColor(t);
+      const alpha = (0.18 + 0.72 * Math.cbrt(t)) * (occ ? 1 - ratio : 1);
+      g.rect(c * CELL + 1, r * CELL + 1, CELL - 2, CELL - 2)
+        .fill({ color: new Color([cr / 255, cg / 255, cb / 255]), alpha });
+      if (occ && ratio > 0) {
+        // 浅色描边标记该格有视线被遮挡，描边强度随遮挡比例增加
+        g.rect(c * CELL + 1, r * CELL + 1, CELL - 2, CELL - 2)
+          .stroke({ color: 0xffd166, width: 1.5, alpha: 0.35 + 0.5 * ratio });
+      }
+    }
+  }
+}
+
+const playerTextStyle = new TextStyle({ fill: 0xffffff, fontSize: 11, fontWeight: '700' });
+const playerLabels = [];
+for (let team = 0; team < 2; team++) {
+  for (let p = 0; p < P; p++) {
+    const t = new Text(String(p + 1), playerTextStyle);
+    t.anchor.set(0.5);
+    playerLabelLayer.addChild(t);
+    playerLabels.push(t);
+  }
+}
+
+// 按帧（含小数）取选手位置，帧间线性插值，播放时圆点平滑移动
+function playerPos(team, p, frameFloat) {
+  const f = Math.max(0, Math.min(FRAMES - 1, Math.floor(frameFloat)));
+  const k = Math.min(1, Math.max(0, frameFloat - f));
+  const base = teamOffset[team];
+  const i0 = base + (f * P + p) * 2;
+  const i1 = base + (Math.min(FRAMES - 1, f + 1) * P + p) * 2;
+  return {
+    x: TRACKS[i0] + (TRACKS[i1] - TRACKS[i0]) * k,
+    y: TRACKS[i0 + 1] + (TRACKS[i1 + 1] - TRACKS[i0 + 1]) * k,
+  };
+}
+
+function drawPlayers(frameFloat) {
+  const g = playerLayer;
+  g.clear();
+  let li = 0;
+  for (let team = 0; team < 2; team++) {
+    const color = team === 0 ? 0xff6b6b : 0x4dabf7;
+    for (let p = 0; p < P; p++) {
+      const { x, y } = playerPos(team, p, frameFloat);
+      g.circle(x, y, 8).fill({ color, alpha: 0.95 }).stroke({ color: 0xffffff, width: 1.5, alpha: 0.9 });
+      playerLabels[li++].position.set(x, y);
+    }
+  }
+}
+
+function drawSelection() {
+  const g = selectLayer;
+  g.clear();
+  if (!state.selected) return;
+  const { col, row } = state.selected;
+  g.rect(col * CELL, row * CELL, CELL, CELL).stroke({ color: 0xffffff, width: 2.5, alpha: 0.95 });
+}
+
+/* ============================== 读数面板 ============================== */
+
+function updateReadout() {
+  if (!state.selected) return;
+  const { col, row, index } = state.selected;
+  const raw = state.dwell[index], ratio = occGrid[index];
+  const occ = state.mode === 'occ';
+  $('ro-cell').textContent = `(${col}, ${row})`;
+  $('ro-dwell').textContent = `${raw.toFixed(1)} s`;
+  $('ro-occ').textContent = `${(ratio * 100).toFixed(0)} %`;
+  // 有效停留随当前对照条件变化：无遮挡时等于原始值，有遮挡时按 (1-比例) 削弱
+  $('ro-eff').textContent = `${(occ ? raw * (1 - ratio) : raw).toFixed(1)} s`;
+  $('ro-mode').textContent = occ ? '有遮挡（显示削弱后）' : '无遮挡对照（原始值）';
+  $('readout').classList.add('show');
+}
+
+viewport.on('clicked', ({ world }) => {
+  const c = Math.floor(world.x / CELL), r = Math.floor(world.y / CELL);
+  if (c < 0 || c >= COLS || r < 0 || r >= ROWS) { state.selected = null; $('readout').classList.remove('show'); drawSelection(); return; }
+  state.selected = { col: c, row: r, index: r * COLS + c };
+  drawSelection(); updateReadout();
+});
+
+/* ============================== 重算与主循环 ============================== */
+
+function recompute() {
+  const f0 = Math.round(state.startSec * FPS);
+  const f1 = Math.min(FRAMES, f0 + state.windowSec * FPS);
+  state.dwell = accumulate(f0, f1, state.team);
+  window.__lastDwell = state.dwell; // 自动化/调试句柄
+  // 找一个既有停留又被遮挡的格子，供自动化对照验证
+  window.__findBlockedHotCell = () => {
+    let pick = null;
+    for (let i = 0; i < state.dwell.length; i++) {
+      if (state.dwell[i] > 0 && occGrid[i] > 0 && (!pick || state.dwell[i] > state.dwell[pick])) pick = i;
+    }
+    if (pick === null) return null;
+    return { col: pick % COLS, row: Math.floor(pick / COLS), index: pick, ratio: occGrid[pick], dwell: state.dwell[pick] };
+  };
+  // 色标按原始停留峰值归一化，与遮挡模式无关，保证两个对照条件之间颜色可直接对比
+  state.peak = 0;
+  for (let i = 0; i < state.dwell.length; i++) if (state.dwell[i] > state.peak) state.peak = state.dwell[i];
+  $('ramp-max').textContent = `峰值 ${state.peak.toFixed(1)}s`;
+  $('win-label').textContent = `${fmt(state.startSec)} – ${fmt(state.startSec + state.windowSec)}`;
+  $('status-line').textContent = `窗口 ${state.windowSec}s · ${f1 - f0} 帧样本 · 网格 ${COLS}×${ROWS}（${CELL} 单位/格）`;
+  drawHeat(); drawPlayers(Math.max(0, f1 - 1)); updateReadout();
+}
+
+// 播放：每秒整数边界重算热区，圆点位置每帧插值平滑移动
+let lastPlaySec = -1;
+app.ticker.add((ticker) => {
+  if (!state.playing) return;
+  const next = state.startSec + ticker.deltaMS / 1000;
+  const maxStart = DURATION - state.windowSec;
+  state.startSec = next > maxStart ? 0 : next;
+  slider.value = Math.floor(state.startSec);
+  if (Math.floor(state.startSec) !== lastPlaySec) {
+    lastPlaySec = Math.floor(state.startSec);
+    recompute();
+  } else {
+    const f1 = Math.min(FRAMES, Math.round(state.startSec * FPS) + state.windowSec * FPS);
+    drawPlayers(Math.max(0, f1 - 1));
+    $('win-label').textContent = `${fmt(state.startSec)} – ${fmt(state.startSec + state.windowSec)}`;
+  }
+});
+
+drawField(); drawOccluders(); recompute();
+</script>
+</body>
+</html>
