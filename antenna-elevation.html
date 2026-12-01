@@ -1,0 +1,408 @@
+<title>车载天线座俯仰机构剖视动画</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+  :root{
+    color-scheme: dark;
+    --bg:#0b0f14; --panel:#121922; --line:#26303d; --fg:#dbe4ee;
+    --dim:#8ea0b5; --accent:#4fc3f7; --warn:#ff6b5e; --ok:#7ce38b;
+  }
+  *{ box-sizing:border-box; }
+  body{
+    background:var(--bg); color:var(--fg); margin:0;
+    font:14px/1.55 "Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+    padding-left:max(16px, env(safe-area-inset-left, 0px));
+    padding-right:max(16px, env(safe-area-inset-right, 0px));
+    padding-block:16px 28px;
+  }
+  h1{ font-size:20px; margin:0 0 2px; }
+  .sub{ color:var(--dim); margin:0 0 14px; font-size:13px; }
+  main{ display:flex; gap:16px; flex-wrap:wrap; align-items:flex-start; }
+  #stageWrap{ flex:1 1 600px; min-width:0; }
+  #stageWrap canvas{ display:block; width:100%; height:auto; border:1px solid var(--line); border-radius:10px; }
+  aside{ flex:0 1 330px; min-width:270px; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  aside h2{ font-size:14px; margin:0 0 10px; color:var(--accent); font-weight:600; }
+  .big{ display:flex; align-items:baseline; gap:10px; }
+  .big b{ font-size:34px; font-variant-numeric:tabular-nums; color:var(--accent); }
+  .big span{ color:var(--dim); font-size:12px; }
+  .bar{ height:8px; background:#0c1219; border:1px solid var(--line); border-radius:5px; margin:8px 0 12px; overflow:hidden; }
+  .bar i{ display:block; height:100%; width:0%; background:linear-gradient(90deg,#2b7ba8,var(--accent)); transition:width .05s linear; }
+  dl{ display:grid; grid-template-columns:auto 1fr; gap:4px 12px; margin:0 0 10px; font-size:13px; }
+  dt{ color:var(--dim); white-space:nowrap; }
+  dd{ margin:0; font-variant-numeric:tabular-nums; text-align:right; }
+  #limitBanner{
+    background:#3a1a16; border:1px solid var(--warn); color:#ffb4ab;
+    padding:8px 10px; border-radius:8px; margin:10px 0; font-size:13px;
+  }
+  .btns{ display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 10px; }
+  button{
+    background:#1b2634; color:var(--fg); border:1px solid #33445a; border-radius:8px;
+    padding:8px 12px; font-size:13px; cursor:pointer; font-family:inherit;
+  }
+  button:hover{ background:#24334a; border-color:var(--accent); }
+  button.primary{ background:#14405c; border-color:var(--accent); }
+  .hint{ color:var(--dim); font-size:12px; margin:8px 0 0; }
+  .chain{ color:var(--dim); font-size:12px; background:#0c1219; border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin:0 0 12px; }
+</style>
+
+<h1>车载天线座俯仰机构 · 剖视动画</h1>
+<p class="sub">手轮 → 齿轮副(z14/z28，反向，i=2)→ 丝杠(导程 8mm)→ 螺母推杆 → 连杆 → 反射面俯仰。拖动左下手轮，或播放预置行程。</p>
+
+<main>
+  <div id="stageWrap"></div>
+  <aside>
+    <h2>传动链实时读数</h2>
+    <div class="big"><b id="phiVal">0.0°</b><span>俯仰角（限位 0° ~ 75°）</span></div>
+    <div class="bar"><i id="phiBar"></i></div>
+    <dl>
+      <dt>手轮转角</dt><dd id="hwAngle">0.00 圈</dd>
+      <dt>手轮转速</dt><dd id="hwRpm">0 r/min</dd>
+      <dt>齿轮2转角</dt><dd id="g2Angle">0.00 圈（反向）</dd>
+      <dt>丝杠转角</dt><dd id="screwAngle">0.00 圈</dd>
+      <dt>螺母位移</dt><dd id="nutX">0.0 mm</dd>
+      <dt>啮合状态</dt><dd id="meshInfo">—</dd>
+    </dl>
+    <div class="chain">x<sub>螺母</sub> = θ<sub>丝杠</sub>·导程/2π；俯仰角 φ 由杆长 |P(φ)−N| = L 反解。两齿轮角速度比 ω₁/ω₂ = z₂/z₁ = 2，转向相反。</div>
+    <div id="limitBanner" hidden></div>
+    <div class="btns">
+      <button id="playBtn" class="primary">▶ 播放预置行程（0°→75°）</button>
+      <button id="resetBtn">⟲ 复位</button>
+      <button id="stepBack">◀ 一帧</button>
+      <button id="stepFwd">一帧 ▶</button>
+    </div>
+    <p class="hint">拖动手轮即可摇动；左上放大视窗 ×3 显示齿的啮合，黄点为接触点，沿啮合线真实移动。暂停或逐帧可停在任意位置检查啮合。到达极限时手轮卡死并提示所卡角度。</p>
+  </aside>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pixi.js/7.4.2/pixi.min.js"></script>
+<script>
+(function(){
+  // ---------- 机构参数 ----------
+  const Z1=14, Z2=28, MOD=5;                 // 齿数、模数(px=mm)
+  const R1=MOD*Z1/2, R2=MOD*Z2/2;            // 分度圆半径 35 / 70
+  const IR=Z1/Z2;                            // 角速度比 ω2 = -ω1·IR
+  const ALPHA=20*Math.PI/180;                // 压力角
+  const RB1=R1*Math.cos(ALPHA);              // 基圆半径
+  const PB=2*Math.PI*RB1/Z1;                 // 基圆齿距（接触点沿啮合线一个循环的行程）
+  const LEAD=8;                              // 丝杠导程 mm/圈
+  const C1={x:315,y:500}, C2={x:315+R1+R2, y:500};   // 齿轮中心
+  const PITCH={x:C1.x+R1, y:C1.y};           // 节点
+  const DIRX=Math.sin(ALPHA), DIRY=-Math.cos(ALPHA); // 啮合线方向
+  const HINGE={x:660,y:260};                 // 反射面铰链
+  const ARM={x:-45,y:53.6};                  // 反射面本体系中的推杆铰点
+  const ROD_L=210, NUT_Y=500;                // 推杆长、螺母轴线高度
+  const PHI_MAX=75*Math.PI/180;
+  const DELTA=Math.PI-Math.PI/Z2;            // 齿轮2相位：使齿槽对准齿轮1齿
+
+  // ---------- 连杆几何：φ -> 螺母x ----------
+  function xOfPhi(phi){
+    const c=Math.cos(phi), s=Math.sin(phi);
+    const px=HINGE.x + ARM.x*c + ARM.y*s;
+    const py=HINGE.y - ARM.x*s + ARM.y*c;
+    const dy=py-NUT_Y;
+    return px - Math.sqrt(ROD_L*ROD_L - dy*dy);
+  }
+  const XMIN=xOfPhi(0), XMAX=xOfPhi(PHI_MAX), TRAVEL=XMAX-XMIN;
+  const SMAX=TRAVEL*(Z2/Z1)*2*Math.PI/LEAD;  // 手轮总转角(弧度)
+  function phiOfX(x){                        // 单调，二分反解
+    let lo=0, hi=PHI_MAX;
+    for(let i=0;i<50;i++){ const m=(lo+hi)/2; if(xOfPhi(m)<x) lo=m; else hi=m; }
+    return (lo+hi)/2;
+  }
+
+  // ---------- Pixi 初始化 ----------
+  const app=new PIXI.Application({width:820,height:700,background:0x0f141b,antialias:true});
+  document.getElementById('stageWrap').appendChild(app.view);
+  const stage=app.stage;
+  const FONT='"Microsoft YaHei","PingFang SC",sans-serif';
+  const TS   =new PIXI.TextStyle({fontFamily:FONT,fontSize:13,fill:0x9fb2c8});
+  const TS_S =new PIXI.TextStyle({fontFamily:FONT,fontSize:11,fill:0x6f8095});
+  const TS_A =new PIXI.TextStyle({fontFamily:FONT,fontSize:14,fill:0x4fc3f7,fontWeight:'bold'});
+
+  function dashLine(g,x1,y1,x2,y2,dash,gap){
+    const dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy),ux=dx/len,uy=dy/len;
+    let t=0;
+    while(t<len){ const t2=Math.min(t+dash,len);
+      g.moveTo(x1+ux*t,y1+uy*t); g.lineTo(x1+ux*t2,y1+uy*t2); t=t2+gap; }
+  }
+  function dashCircle(g,cx,cy,r,seg){
+    for(let i=0;i<seg;i+=2){
+      const a1=i/seg*Math.PI*2, a2=(i+1)/seg*Math.PI*2;
+      g.moveTo(cx+r*Math.cos(a1),cy+r*Math.sin(a1));
+      g.lineTo(cx+r*Math.cos(a2),cy+r*Math.sin(a2));
+    }
+  }
+  function hatchRect(g,x,y,w,h,sp){
+    g.lineStyle(1,0x4a5a70,0.85);
+    for(let d=x+y; d<=x+w+y+h; d+=sp){
+      const p=[];
+      const ly=d-x;   if(ly>=y&&ly<=y+h) p.push([x,ly]);
+      const ry=d-x-w; if(ry>=y&&ry<=y+h) p.push([x+w,ry]);
+      const tx=d-y;   if(tx>=x&&tx<=x+w) p.push([tx,y]);
+      const bx=d-y-h; if(bx>=x&&bx<=x+w) p.push([bx,y+h]);
+      if(p.length>=2){ g.moveTo(p[0][0],p[0][1]); g.lineTo(p[1][0],p[1][1]); }
+    }
+  }
+
+  // ---------- 箱体剖面 ----------
+  const housing=new PIXI.Graphics();
+  housing.beginFill(0x27313f).drawRect(170,380,620,240).endFill();   // 外壁
+  housing.beginFill(0x141b24).drawRect(194,404,572,192).endFill();   // 内腔
+  hatchRect(housing,170,380,620,24,9);     // 顶壁剖面线
+  hatchRect(housing,170,596,620,24,9);     // 底壁
+  hatchRect(housing,170,404,24,192,9);     // 左壁
+  hatchRect(housing,766,404,24,192,9);     // 右壁
+  housing.lineStyle(1.5,0x3a4656,1).drawRect(170,380,620,240);
+  stage.addChild(housing);
+
+  // ---------- 丝杠（先画，齿轮盖在其上） ----------
+  const screw=new PIXI.Graphics();
+  screw.beginFill(0x8b98a8).drawRect(C2.x, NUT_Y-7, 742-C2.x, 14).endFill();
+  screw.lineStyle(1.2,0x5a6675,0.9);
+  for(let x=C2.x+6;x<740;x+=5){ screw.moveTo(x,NUT_Y-7); screw.lineTo(x+3,NUT_Y+7); } // 螺纹示意
+  screw.lineStyle(0).beginFill(0x39434f).drawRect(742,NUT_Y-18,24,36).endFill(); // 端部轴承
+  screw.lineStyle(1.5,0x4a5a70).drawRect(742,NUT_Y-18,24,36);
+  stage.addChild(screw);
+
+  // ---------- 手轮轴 ----------
+  const shaft=new PIXI.Graphics();
+  shaft.lineStyle(11,0x8b98a8).moveTo(130,500).lineTo(C1.x,500);
+  shaft.lineStyle(0).beginFill(0x39434f).drawRect(166,482,32,36).endFill(); // 穿墙轴承
+  shaft.lineStyle(1.5,0x4a5a70).drawRect(166,482,32,36);
+  stage.addChild(shaft);
+
+  // ---------- 齿轮 ----------
+  function makeGear(z,r,color){
+    const g=new PIXI.Graphics();
+    const root=r-1.1*MOD, tip=r+0.8*MOD, hp=Math.PI/z;
+    const wr=hp*0.62, wt=hp*0.30;           // 齿根/齿顶半角（含背隙，防穿模）
+    g.lineStyle(1.5,0x0b0f14,0.6);
+    g.beginFill(color);
+    g.drawCircle(0,0,root);
+    for(let k=0;k<z;k++){
+      const a=k*2*hp, p=(rr,aa)=>[rr*Math.cos(aa),rr*Math.sin(aa)];
+      g.drawPolygon([...p(root,a-wr),...p(tip,a-wt),...p(tip,a+wt),...p(root,a+wr)]);
+    }
+    g.endFill();
+    g.lineStyle(2,color,0.9).beginFill(0x1a222d).drawCircle(0,0,r*0.32).endFill();
+    g.lineStyle(0).beginFill(0x0f141b);
+    for(let k=0;k<3;k++){ const a=k*2*Math.PI/3+0.5; g.drawCircle(Math.cos(a)*r*0.6,Math.sin(a)*r*0.6,r*0.12); }
+    g.drawCircle(0,0,r*0.1).endFill();
+    return g;
+  }
+  const gear1=makeGear(Z1,R1,0xd9a441); gear1.position.set(C1.x,C1.y); stage.addChild(gear1);
+  const gear2=makeGear(Z2,R2,0x7f9fc4); gear2.position.set(C2.x,C2.y); stage.addChild(gear2);
+
+  // ---------- 手轮 ----------
+  const hw=new PIXI.Container(); hw.position.set(100,500);
+  const hwg=new PIXI.Graphics();
+  hwg.lineStyle(9,0xc7d2de).drawCircle(0,0,52);
+  hwg.lineStyle(6,0x9fb2c8);
+  for(let k=0;k<3;k++){ const a=k*2*Math.PI/3; hwg.moveTo(0,0).lineTo(Math.cos(a)*50,Math.sin(a)*50); }
+  hwg.lineStyle(0).beginFill(0xc7d2de).drawCircle(0,0,10).endFill();
+  hwg.beginFill(0xe8eef4).drawCircle(0,-52,7).endFill();   // 手柄球
+  hw.addChild(hwg);
+  hw.eventMode='static'; hw.cursor='grab';
+  hw.hitArea=new PIXI.Circle(0,0,64);
+  stage.addChild(hw);
+  const hwRing=new PIXI.Graphics();
+  hwRing.lineStyle(4,0xff6b5e,0.95).drawCircle(0,0,62);
+  hwRing.position.set(100,500); hwRing.visible=false; stage.addChild(hwRing);
+
+  // ---------- 反射面（绕铰链转动） ----------
+  const dish=new PIXI.Container(); dish.position.set(HINGE.x,HINGE.y);
+  const dg=new PIXI.Graphics();
+  dg.lineStyle(7,0x8fa3b8).moveTo(0,0).lineTo(80,0);                 // 背架
+  dg.lineStyle(8,0x8fa3b8).moveTo(0,0).lineTo(ARM.x,ARM.y);          // 推杆铰接臂
+  dg.lineStyle(5,0xdfe7ee);                                          // 反射面（抛物线）
+  for(let v=-72;v<=72;v+=6){ const x=80+v*v/180; v===-72?dg.moveTo(x,v):dg.lineTo(x,v); }
+  dg.lineStyle(2,0x4fc3f7,0.8);
+  for(let v=-72;v<=72;v+=6){ const x=77+v*v/180; v===-72?dg.moveTo(x,v):dg.lineTo(x,v); }
+  dg.lineStyle(2.5,0x8fa3b8).moveTo(88.9,-40).lineTo(125,0).moveTo(88.9,40).lineTo(125,0); // 馈源撑杆
+  dg.lineStyle(0).beginFill(0xdfe7ee).drawCircle(125,0,4).endFill(); // 馈源
+  dish.addChild(dg);
+  const dishLabel=new PIXI.Text('反射面',TS); dishLabel.anchor.set(0.5);
+  dishLabel.position.set(120,-95); dish.addChild(dishLabel);
+  stage.addChild(dish);
+
+  // ---------- 推杆 + 螺母 ----------
+  const rod=new PIXI.Graphics(); stage.addChild(rod);
+  const nut=new PIXI.Graphics();
+  nut.lineStyle(1.5,0x0b0f14,0.7).beginFill(0xc46a4a).drawRect(-15,-23,30,46).endFill();
+  nut.lineStyle(1,0x7a3a24).drawRect(-15,-23,30,46);
+  stage.addChild(nut);
+
+  // ---------- 铰链、限位挡块、俯仰角弧 ----------
+  const hingeG=new PIXI.Graphics();
+  hingeG.lineStyle(2,0x0b0f14).beginFill(0xdfe7ee).drawCircle(0,0,8).endFill();
+  hingeG.beginFill(0x0b0f14).drawCircle(0,0,3).endFill();
+  hingeG.position.set(HINGE.x,HINGE.y); stage.addChild(hingeG);
+  const stops=new PIXI.Graphics();
+  stops.lineStyle(1.5,0x0b0f14).beginFill(0xff6b5e);
+  stops.drawCircle(HINGE.x+74*Math.cos(138*Math.PI/180), HINGE.y+74*Math.sin(138*Math.PI/180), 7);
+  stops.drawCircle(HINGE.x+74*Math.cos(47*Math.PI/180),  HINGE.y+74*Math.sin(47*Math.PI/180), 7);
+  stops.endFill();
+  stage.addChild(stops);
+  const arcBase=new PIXI.Graphics();
+  arcBase.lineStyle(1,0x4a5a70,0.7);
+  dashLine(arcBase,HINGE.x-5,HINGE.y,HINGE.x+85,HINGE.y,5,4);        // 水平基准
+  arcBase.lineStyle(1.5,0x4a5a70,0.9);
+  for(let a=0;a<=75;a+=15){                                          // 刻度
+    const r1=44,r2=52,ar=-a*Math.PI/180;
+    arcBase.moveTo(HINGE.x+r1*Math.cos(ar),HINGE.y+r1*Math.sin(ar))
+           .lineTo(HINGE.x+r2*Math.cos(ar),HINGE.y+r2*Math.sin(ar));
+  }
+  stage.addChild(arcBase);
+  const arcG=new PIXI.Graphics(); stage.addChild(arcG);
+
+  // ---------- 啮合线与接触点（主视图） ----------
+  const loa=new PIXI.Graphics();
+  loa.lineStyle(1.2,0xffd94a,0.45);
+  dashLine(loa,PITCH.x-DIRX*45,PITCH.y-DIRY*45,PITCH.x+DIRX*45,PITCH.y+DIRY*45,5,4);
+  stage.addChild(loa);
+  const dot=new PIXI.Graphics();
+  dot.lineStyle(1.5,0x0b0f14).beginFill(0xffd94a).drawCircle(0,0,4.5).endFill();
+  stage.addChild(dot);
+
+  // ---------- 标签 ----------
+  function label(txt,style,x,y,ax,ay){
+    const t=new PIXI.Text(txt,style); t.anchor.set(ax==null?0.5:ax, ay==null?0.5:ay);
+    t.position.set(x,y); stage.addChild(t); return t;
+  }
+  label('手轮',TS,100,572);
+  label('齿轮1  z=14',TS_S,C1.x,556);
+  label('齿轮2  z=28',TS_S,C2.x,588);
+  label('丝杠 · 导程 8mm',TS_S,700,542);
+  label('铰链',TS_S,HINGE.x,292);
+  label('限位',TS_S,580,296,1,0.5);
+  label('限位',TS_S,728,318,0,0.5);
+  label('0°',TS_S,HINGE.x+62,HINGE.y+16);
+  label('75°',TS_S,HINGE.x+10,HINGE.y-52);
+  const nutLabel=label('螺母',TS_S,0,536);
+  const rodLabel=label('推杆',TS_S,0,0);
+  const phiText=label('俯仰角 0.0°',TS_A,600,215,1,0.5);
+
+  // ---------- 啮合放大视窗 ×3 ----------
+  const zPanel=new PIXI.Graphics();
+  zPanel.lineStyle(1.5,0x2c3a4c).beginFill(0x121922,0.95).drawRoundedRect(24,24,304,224,10).endFill();
+  stage.addChild(zPanel);
+  label('啮合区放大 ×3',TS_A,36,34,0,0);
+  label('黄点=接触点（沿啮合线移动）虚线=啮合线/分度圆',TS_S,36,210,0,0);
+  const zoomGroup=new PIXI.Container();
+  zoomGroup.pivot.set(PITCH.x,PITCH.y);
+  zoomGroup.position.set(176,128);
+  zoomGroup.scale.set(3);
+  const zmask=new PIXI.Graphics().beginFill(0xffffff).drawRect(32,52,288,152).endFill();
+  stage.addChild(zmask); zoomGroup.mask=zmask;
+  const zref=new PIXI.Graphics();
+  zref.lineStyle(0.7,0x4fc3f7,0.5);
+  dashCircle(zref,C1.x,C1.y,R1,72); dashCircle(zref,C2.x,C2.y,R2,96);
+  zref.lineStyle(0.8,0xffd94a,0.6);
+  dashLine(zref,PITCH.x-DIRX*35,PITCH.y-DIRY*35,PITCH.x+DIRX*35,PITCH.y+DIRY*35,4,3);
+  zoomGroup.addChild(zref);
+  const gear1z=makeGear(Z1,R1,0xd9a441); gear1z.position.set(C1.x,C1.y); zoomGroup.addChild(gear1z);
+  const gear2z=makeGear(Z2,R2,0x7f9fc4); gear2z.position.set(C2.x,C2.y); zoomGroup.addChild(gear2z);
+  const dotz=new PIXI.Graphics();
+  dotz.lineStyle(0.6,0x0b0f14).beginFill(0xffd94a).drawCircle(0,0,2.2).endFill();
+  zoomGroup.addChild(dotz);
+  stage.addChild(zoomGroup);
+
+  // ---------- 状态与更新 ----------
+  let S=0, PHI=0, SC=0, playing=false, rpmSmooth=0, lastS=0;
+  const PLAY_SPEED=10;                                  // 手轮 rad/s
+  const $=id=>document.getElementById(id);
+  const playBtn=$('playBtn'), banner=$('limitBanner');
+
+  function update(){
+    gear1.rotation=S; gear1z.rotation=S; hw.rotation=S;
+    const g2=DELTA-S*IR;                                // 严格按齿数比反向
+    gear2.rotation=g2; gear2z.rotation=g2;
+    const xAbs=XMIN+S*IR*LEAD/(2*Math.PI);              // 导程 -> 螺母位移
+    const phi=phiOfX(xAbs); PHI=phi;                    // 连杆几何 -> 俯仰角
+    dish.rotation=-phi; dishLabel.rotation=phi;
+    const c=Math.cos(phi), sn=Math.sin(phi);
+    const Px=HINGE.x+ARM.x*c+ARM.y*sn, Py=HINGE.y-ARM.x*sn+ARM.y*c;
+    nut.position.set(xAbs,NUT_Y); nutLabel.x=xAbs;
+    rod.clear();
+    rod.lineStyle(9,0xaeb9c6).moveTo(xAbs,NUT_Y).lineTo(Px,Py);
+    rod.lineStyle(0).beginFill(0xe6ecf2).drawCircle(xAbs,NUT_Y,6).drawCircle(Px,Py,6).endFill();
+    rodLabel.position.set((xAbs+Px)/2+20,(NUT_Y+Py)/2-16);
+    arcG.clear();
+    if(phi>0.002){
+      arcG.lineStyle(3,0x4fc3f7,0.95);
+      const n=Math.max(2,Math.ceil(phi/0.05));
+      for(let i=0;i<=n;i++){
+        const a=-phi*i/n, px=HINGE.x+48*Math.cos(a), py=HINGE.y+48*Math.sin(a);
+        i?arcG.lineTo(px,py):arcG.moveTo(px,py);
+      }
+    }
+    phiText.text='俯仰角 '+(phi*180/Math.PI).toFixed(1)+'°';
+    let sc=(RB1*S)%PB; if(sc<0)sc+=PB; sc-=PB/2; SC=sc; // 接触点沿啮合线移动
+    dot.position.set(PITCH.x+sc*DIRX,PITCH.y+sc*DIRY);
+    dotz.position.set(PITCH.x+sc*DIRX,PITCH.y+sc*DIRY);
+    hwRing.visible=(S<=1e-9||S>=SMAX-1e-9);
+  }
+
+  function readouts(){
+    const phiDeg=PHI*180/Math.PI;
+    $('phiVal').textContent=phiDeg.toFixed(1)+'°';
+    $('phiBar').style.width=(phiDeg/75*100)+'%';
+    $('hwAngle').textContent=(S/(2*Math.PI)).toFixed(2)+' 圈';
+    $('hwRpm').textContent=Math.round(rpmSmooth)+' r/min';
+    $('g2Angle').textContent=(S*IR/(2*Math.PI)).toFixed(2)+' 圈（反向）';
+    $('screwAngle').textContent=(S*IR/(2*Math.PI)).toFixed(2)+' 圈';
+    $('nutX').textContent=(S*IR*LEAD/(2*Math.PI)).toFixed(1)+' / '+TRAVEL.toFixed(1)+' mm';
+    const tooth=Math.floor(S/(2*Math.PI/Z1))%Z1+1;
+    $('meshInfo').textContent='齿轮1 第'+tooth+'齿 · 接触点 '+SC.toFixed(1)+' mm';
+    if(S<=1e-9){
+      banner.hidden=false;
+      banner.textContent='⚠ 已到下极限：俯仰角卡在 '+phiDeg.toFixed(1)+'°（水平），手轮无法继续反转，请正向摇动。';
+    }else if(S>=SMAX-1e-9){
+      banner.hidden=false;
+      banner.textContent='⚠ 已到上极限：俯仰角卡在 '+phiDeg.toFixed(1)+'°，手轮无法继续正转，请反向摇动。';
+    }else banner.hidden=true;
+  }
+
+  function setS(v){ S=Math.min(SMAX,Math.max(0,v)); }
+  function updatePlayBtn(){ playBtn.textContent=playing?'⏸ 暂停':'▶ 播放预置行程（0°→75°）'; }
+
+  // ---------- 交互：拖动手轮 ----------
+  let dragging=false, lastA=0;
+  hw.on('pointerdown',e=>{
+    dragging=true; playing=false; updatePlayBtn(); hw.cursor='grabbing';
+    lastA=Math.atan2(e.global.y-500,e.global.x-100);
+  });
+  stage.eventMode='static'; stage.hitArea=app.screen;
+  stage.on('pointermove',e=>{
+    if(!dragging) return;
+    const a=Math.atan2(e.global.y-500,e.global.x-100);
+    let d=a-lastA;
+    if(d>Math.PI)d-=2*Math.PI; if(d<-Math.PI)d+=2*Math.PI;
+    lastA=a; setS(S+d);
+  });
+  const endDrag=()=>{ dragging=false; hw.cursor='grab'; };
+  stage.on('pointerup',endDrag); stage.on('pointerupoutside',endDrag);
+
+  // ---------- 按钮 ----------
+  playBtn.onclick=()=>{
+    if(playing){ playing=false; }
+    else{ if(S>=SMAX-1e-9) setS(0); playing=true; }     // 到顶后重播：回水平再摇起
+    updatePlayBtn();
+  };
+  $('resetBtn').onclick=()=>{ playing=false; updatePlayBtn(); setS(0); };
+  $('stepBack').onclick=()=>{ playing=false; updatePlayBtn(); setS(S-PLAY_SPEED/60); };
+  $('stepFwd').onclick =()=>{ playing=false; updatePlayBtn(); setS(S+PLAY_SPEED/60); };
+
+  // ---------- 主循环 ----------
+  app.ticker.add(()=>{
+    const dt=app.ticker.deltaMS/1000;
+    if(playing){
+      setS(S+PLAY_SPEED*dt);
+      if(S>=SMAX-1e-9){ playing=false; updatePlayBtn(); }
+    }
+    const w=dt>0?(S-lastS)/dt:0; lastS=S;
+    rpmSmooth+=(Math.abs(w)/(2*Math.PI)*60-rpmSmooth)*0.12;
+    update(); readouts();
+  });
+  update(); readouts();
+})();
+</script>
