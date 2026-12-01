@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>根构型剖面仪 · Root Architecture Profiler</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none">
+          <path d="M16 3 C16 10 16 18 16 29" stroke="#f3e2c0" stroke-width="3.2" stroke-linecap="round"/>
+          <path d="M16 12 C11 12 8 15 5 19" stroke="#f0b26a" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M16 16 C21 16 24 19 27 23" stroke="#f0b26a" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M10 16 C8 17 7 19 6 21" stroke="#e8c07d" stroke-width="1.4" stroke-linecap="round"/>
+          <path d="M22 20 C24 21 25 23 26 25" stroke="#e8c07d" stroke-width="1.4" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div>
+        <h1>根构型剖面仪</h1>
+        <p>Root Architecture Profiler · Konva 土壤剖面 / 根系拓扑成像</p>
+      </div>
+    </div>
+
+    <div class="metrics">
+      <div class="metric depth">
+        <span class="m-label">当前切片深度</span>
+        <span class="m-value"><b id="hudDepth">70.0</b><i>cm</i></span>
+        <div class="m-bar"><i id="hudDepthBar" style="width:70%"></i></div>
+      </div>
+      <div class="metric water">
+        <span class="m-label">切片平均含水率 θ</span>
+        <span class="m-value"><b id="hudTheta">—</b><i>%</i></span>
+        <div class="m-bar"><i id="hudThetaBar"></i></div>
+      </div>
+      <div class="metric root">
+        <span class="m-label">根长密度 RLD</span>
+        <span class="m-value"><b id="hudRld">—</b><i>cm·cm⁻³</i></span>
+        <div class="m-bar"><i id="hudRldBar"></i></div>
+      </div>
+      <div class="metric peel">
+        <span class="m-label">侧根掰开角 / 读数扰动</span>
+        <span class="m-value"><b id="hudPeelDeg">0</b><i>°</i><span class="peel-sub">RLD <b id="hudPeelPen">−0%</b></span></span>
+        <div class="m-bar"><i id="hudPeelBar"></i></div>
+      </div>
+    </div>
+  </header>
+
+  <section class="controls">
+    <label class="ctl">
+      <span>横向切片条（深度）<em id="sliceCtlVal">70.0 cm</em></span>
+      <input type="range" id="sliceRange" min="0" max="100" step="0.5" value="70" aria-label="横向切片深度">
+    </label>
+    <label class="ctl">
+      <span>压实耕作层位置（中心深度）<em id="compCtlVal">26 cm</em></span>
+      <input type="range" id="compRange" min="8" max="94" step="0.5" value="26" aria-label="压实耕作层深度">
+    </label>
+    <div class="ctl toggles">
+      <label><input type="checkbox" id="chkPores" checked> 孔隙网络</label>
+      <label><input type="checkbox" id="chkMoist" checked> 含水率场</label>
+      <label><input type="checkbox" id="chkAnnot" checked> 连接标注</label>
+    </div>
+    <div class="ctl buttons">
+      <button class="btn warn" id="btnResetPeel" type="button">复位掰开角</button>
+      <button class="btn" id="btnRegen" type="button">换一株根系</button>
+      <button class="btn primary" id="btnResetAll" type="button">重置仪器</button>
+    </div>
+  </section>
+
+  <main class="stage-grid">
+    <section class="panel" id="soilPanel">
+      <div class="panel-head">
+        <h2>土壤柱剖面</h2>
+        <span class="tag">孔隙网络 · 含水率分布 · 压实耕作层（可拖动）</span>
+      </div>
+      <div class="stage-shell">
+        <div class="stage-wrap" id="soilStage"></div>
+      </div>
+      <div class="panel-foot legend">
+        <span class="lg-title">含水率</span>
+        <span class="lg-gradient"></span>
+        <span class="lg-end">干 10%</span>
+        <span class="lg-end">湿 52%</span>
+        <span class="lg-swatch comp"></span>
+        <span>压实耕作层（拖动带状层或上方滑块）</span>
+      </div>
+    </section>
+
+    <section class="panel" id="rootPanel">
+      <div class="panel-head">
+        <h2>根系骨架 · 拓扑分级</h2>
+        <span class="tag">主根 / 一级侧根 / 二级侧根</span>
+      </div>
+      <div class="stage-shell">
+        <div class="stage-wrap" id="rootStage"></div>
+        <div class="overlay-legend">
+          <span><i class="sw tap"></i>主根（Taproot）</span>
+          <span><i class="sw l1"></i>一级侧根（1st-order）</span>
+          <span><i class="sw l2"></i>二级侧根（2nd-order）</span>
+          <span><i class="sw comp"></i>压实耕作层影响带</span>
+        </div>
+        <div class="hint" id="hint">① 拖动青色切片条　② 拖动棕色压实层　③ 抓住一级侧根向外掰开，松手弹回</div>
+      </div>
+      <div class="panel-foot">
+        <span class="peel-readout" id="peelReadout">连接点观察：抓住右侧任意橙色一级侧根并拖动，可绕主根连接点掰开</span>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script src="vendor/konva.min.js"></script>
+<script>
+  if (!window.Konva) {
+    document.write('<script src="https://cdn.jsdelivr.net/npm/konva@10.12.0/konva.min.js"><\/script>');
+  }
+</script>
+<script src="js/model.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

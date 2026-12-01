@@ -1,0 +1,194 @@
+{
+  "consoleErrors": [],
+  "pageErrors": [],
+  "snapshots": [
+    {
+      "depth": 70,
+      "theta": "24.3",
+      "rld": "2.23",
+      "peelDeg": "0",
+      "peelPen": "−0%",
+      "maxPeel": 0,
+      "penalty": 0,
+      "laterals": 14,
+      "subs": 98,
+      "label": "default slice=70 comp=26"
+    },
+    {
+      "depth": 25,
+      "theta": "41.9",
+      "rld": "0.51",
+      "peelDeg": "0",
+      "peelPen": "−0%",
+      "maxPeel": 0,
+      "penalty": 0,
+      "laterals": 14,
+      "subs": 98,
+      "label": "slice=25"
+    },
+    {
+      "depth": 95,
+      "theta": "28.2",
+      "rld": "0.00",
+      "peelDeg": "0",
+      "peelPen": "−0%",
+      "maxPeel": 0,
+      "penalty": 0,
+      "laterals": 14,
+      "subs": 98,
+      "label": "slice=95"
+    },
+    {
+      "depth": 70,
+      "theta": "24.3",
+      "rld": "1.05",
+      "peelDeg": "0",
+      "peelPen": "−0%",
+      "maxPeel": 0,
+      "penalty": 0,
+      "laterals": 14,
+      "subs": 91,
+      "label": "comp=58 slice=70"
+    },
+    {
+      "depth": 70,
+      "theta": "24.3",
+      "rld": "1.84",
+      "peelDeg": "51",
+      "peelPen": "−18%",
+      "maxPeel": 50.570426973642064,
+      "penalty": 0.17671505496028744,
+      "laterals": 14,
+      "subs": 98,
+      "label": "peel-dragging"
+    },
+    {
+      "depth": 70,
+      "theta": "24.3",
+      "rld": "2.23",
+      "peelDeg": "0",
+      "peelPen": "−0%",
+      "maxPeel": 0,
+      "penalty": 0,
+      "laterals": 14,
+      "subs": 98,
+      "label": "peel-spring-back"
+    },
+    {
+      "depth": 34.99999887803021,
+      "theta": "29.6",
+      "rld": "0.85",
+      "peelDeg": "0",
+      "peelPen": "−0%",
+      "maxPeel": 0,
+      "penalty": 0,
+      "laterals": 14,
+      "subs": 98,
+      "label": "slice-mouse-drag=35"
+    },
+    {
+      "depth": 34.99999887803021,
+      "theta": "29.6",
+      "rld": "1.94",
+      "peelDeg": "0",
+      "peelPen": "−0%",
+      "maxPeel": 0,
+      "penalty": 0,
+      "laterals": 14,
+      "subs": 94,
+      "label": "comp-mouse-drag=48"
+    }
+  ],
+  "assertions": [
+    {
+      "name": "1600x1000 下无纵向溢出",
+      "pass": true,
+      "detail": "scrollH=1000 innerH=1000"
+    },
+    {
+      "name": "1600x1000 下无横向溢出",
+      "pass": true,
+      "detail": "scrollW=1600 innerW=1600"
+    },
+    {
+      "name": "HUD 含水率有数值",
+      "pass": true,
+      "detail": "24.3%"
+    },
+    {
+      "name": "HUD RLD 有数值",
+      "pass": true,
+      "detail": "2.23"
+    },
+    {
+      "name": "根系拓扑 14 条一级侧根",
+      "pass": true,
+      "detail": "14"
+    },
+    {
+      "name": "二级侧根数量充足(>60)",
+      "pass": true,
+      "detail": "98"
+    },
+    {
+      "name": "切片深度读数跟随",
+      "pass": true,
+      "detail": "25/95"
+    },
+    {
+      "name": "含水率随深度变化",
+      "pass": true,
+      "detail": "41.9 vs 28.2"
+    },
+    {
+      "name": "RLD 随深度变化(非恒定)",
+      "pass": true,
+      "detail": "0.51 vs 0.00"
+    },
+    {
+      "name": "压实层移动后仍有丰富二级根",
+      "pass": true,
+      "detail": "91"
+    },
+    {
+      "name": "拖拽产生掰角(>25°)",
+      "pass": true,
+      "detail": "51°"
+    },
+    {
+      "name": "掰角增大时 RLD 读数下降",
+      "pass": true,
+      "detail": "default=2.23 peel=1.84"
+    },
+    {
+      "name": "HUD 扰动百分比非零",
+      "pass": true,
+      "detail": "−18%"
+    },
+    {
+      "name": "松手后弹回原角度(<3°)",
+      "pass": true,
+      "detail": "0°"
+    },
+    {
+      "name": "鼠标拖拽切片条生效(≈35cm)",
+      "pass": true,
+      "detail": "34.99999887803021"
+    },
+    {
+      "name": "鼠标拖拽压实层生效(≈48cm)",
+      "pass": true,
+      "detail": "47.99999910242417"
+    },
+    {
+      "name": "无页面 JS 错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "无控制台错误",
+      "pass": true,
+      "detail": ""
+    }
+  ]
+}
