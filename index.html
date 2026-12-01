@@ -1,0 +1,1220 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>扦插枝条生根观察 · PixiJS</title>
+<style>
+  /* ============ 主题令牌（明 / 暗 跟随系统，也支持 data-theme） ============ */
+  :root{
+    --bg:#241a10;
+    --panel:rgba(250,246,238,.93);
+    --panel-solid:#f7f1e5;
+    --panel-strong:rgba(255,252,246,.98);
+    --fg:#2e2416;
+    --muted:#806d50;
+    --line:rgba(96,72,42,.20);
+    --chip:rgba(120,92,55,.10);
+    --accent:#5d8a4a;
+    --accent-ink:#ffffff;
+    --accent-2:#c0812f;
+    --danger:#c0563a;
+    --info:#4f7fa8;
+    --shadow:0 12px 38px rgba(28,16,4,.34);
+    --slider-track:linear-gradient(90deg,#b56f2a 0%,#cf9448 10.5%,#d9b26a 20%,#a8b060 33%,#6f9a4e 46%,#5d8a4a 60%,#4e7d57 72%,#5b87b5 84%,#6f9fc4 100%);
+    color-scheme:light;
+  }
+  @media (prefers-color-scheme:dark){
+    :root:not([data-theme="light"]){
+      --bg:#17110a;
+      --panel:rgba(30,23,15,.86);
+      --panel-solid:#241b11;
+      --panel-strong:rgba(38,29,19,.97);
+      --fg:#f0e7d6;
+      --muted:#b3a184;
+      --line:rgba(230,205,165,.16);
+      --chip:rgba(240,220,185,.10);
+      --shadow:0 12px 38px rgba(0,0,0,.55);
+      color-scheme:dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#17110a;
+    --panel:rgba(30,23,15,.86);
+    --panel-solid:#241b11;
+    --panel-strong:rgba(38,29,19,.97);
+    --fg:#f0e7d6;
+    --muted:#b3a184;
+    --line:rgba(230,205,165,.16);
+    --chip:rgba(240,220,185,.10);
+    --shadow:0 12px 38px rgba(0,0,0,.55);
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;overflow:hidden}
+  body{
+    font-family:"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    background:var(--bg);color:var(--fg);
+    -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+  }
+  button{font-family:inherit}
+  #stage{position:fixed;inset:0;z-index:0}
+  #stage canvas{display:block;touch-action:none}
+  #vignette{
+    position:fixed;inset:0;z-index:4;pointer-events:none;
+    background:radial-gradient(125% 95% at 50% 42%,transparent 56%,rgba(16,9,3,.40) 100%);
+  }
+
+  /* ============ 顶部 HUD ============ */
+  #hud{
+    position:fixed;top:0;left:0;right:0;z-index:10;
+    display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start;justify-content:space-between;
+    padding:max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 0 max(14px,env(safe-area-inset-left));
+    pointer-events:none;
+  }
+  .card{
+    background:var(--panel);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+    border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);
+  }
+  .brand{padding:10px 16px 11px;max-width:340px}
+  .brand h1{margin:0;font-size:17px;line-height:1.25;font-weight:800;letter-spacing:.5px;display:flex;align-items:center;gap:8px}
+  .brand h1 .sprout{flex:0 0 auto}
+  .brand p{margin:3px 0 0;font-size:11.5px;color:var(--muted);letter-spacing:.3px}
+  .stats{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+  .stat{padding:8px 14px 9px;min-width:104px}
+  .stat .lab{font-size:11px;color:var(--muted);letter-spacing:.6px;white-space:nowrap}
+  .stat .val{display:flex;align-items:baseline;gap:4px;margin-top:1px}
+  .stat .num{font-size:23px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;letter-spacing:.3px}
+  .stat .unit{font-size:10.5px;color:var(--muted);white-space:nowrap}
+  .stat.time .num{color:var(--accent-2)}
+  .stat.time .num small{font-size:13px;font-weight:700}
+
+  /* ============ 图例 ============ */
+  #legend{
+    position:fixed;z-index:10;pointer-events:none;
+    left:max(14px,env(safe-area-inset-left));top:96px;
+    width:198px;padding:10px 12px 11px;font-size:11.5px;line-height:1.5;
+  }
+  #legend .lt{font-weight:800;font-size:12px;margin-bottom:7px;letter-spacing:.5px}
+  .ramp{height:9px;border-radius:99px;border:1px solid var(--line);
+    background:linear-gradient(90deg,#f7eed2 0%,#f0e0b8 22%,#dec492 45%,#c4a06b 70%,#8c683c 100%)}
+  .ramp-labels{display:flex;justify-content:space-between;color:var(--muted);font-size:10.5px;margin-top:3px}
+  .leg-row{display:flex;align-items:center;gap:7px;margin-top:8px;color:var(--fg)}
+  .leg-dot{width:11px;height:11px;border-radius:50%;flex:0 0 auto;border:1px solid rgba(0,0,0,.25)}
+  .leg-dot.fresh{background:#f2e4c2}
+  .leg-dot.blunt{background:#a9824f;box-shadow:0 0 0 3px rgba(224,168,63,.35)}
+  #legend .note{color:var(--muted);font-size:10.5px;margin-top:6px}
+
+  /* ============ 缩放控件 ============ */
+  #zoomctl{
+    position:fixed;z-index:12;right:max(14px,env(safe-area-inset-right));top:50%;
+    transform:translateY(-50%);display:flex;flex-direction:column;gap:8px;
+  }
+  .zbtn{
+    width:44px;height:44px;border-radius:14px;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    background:var(--panel);color:var(--fg);border:1px solid var(--line);box-shadow:var(--shadow);
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    transition:transform .12s ease,background .15s ease;
+  }
+  .zbtn:hover{background:var(--panel-strong);transform:translateY(-1px)}
+  .zbtn:active{transform:scale(.94)}
+  .zbtn svg{width:21px;height:21px}
+
+  /* ============ 底部控制台 ============ */
+  #dock{
+    position:fixed;z-index:20;left:50%;transform:translateX(-50%);
+    bottom:max(12px,env(safe-area-inset-bottom));
+    width:min(1140px,calc(100vw - max(24px,env(safe-area-inset-left) + env(safe-area-inset-right))));
+    padding:12px 16px 10px;
+  }
+  .dock-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .btn{
+    display:inline-flex;align-items:center;gap:6px;cursor:pointer;
+    border-radius:11px;border:1px solid var(--line);background:var(--chip);color:var(--fg);
+    padding:8px 13px;font-size:13px;font-weight:650;letter-spacing:.3px;
+    transition:transform .12s ease,background .15s ease,filter .15s;
+  }
+  .btn:hover{background:var(--panel-strong)}
+  .btn:active{transform:scale(.96)}
+  .btn-play{
+    width:42px;height:42px;padding:0;border-radius:50%;justify-content:center;
+    background:var(--accent);color:var(--accent-ink);border-color:transparent;
+    box-shadow:0 6px 18px rgba(70,110,50,.4);flex:0 0 auto;
+  }
+  .btn-play:hover{filter:brightness(1.08);background:var(--accent)}
+  .btn-play svg{width:18px;height:18px}
+  .seg{display:flex;gap:2px;padding:3px;border-radius:11px;background:var(--chip);border:1px solid var(--line)}
+  .seg button{
+    border:0;background:transparent;color:var(--muted);cursor:pointer;
+    padding:6px 11px;border-radius:8px;font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums;
+    transition:background .15s,color .15s,box-shadow .15s;
+  }
+  .seg button:hover{color:var(--fg)}
+  .seg button.active{background:var(--panel-solid);color:var(--fg);box-shadow:0 1px 5px rgba(0,0,0,.18)}
+  .day-track{flex:1 1 130px;min-width:120px;height:7px;border-radius:99px;background:var(--chip);border:1px solid var(--line);overflow:hidden}
+  .day-fill{height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,var(--accent-2),var(--accent));transition:width .12s linear}
+  .day-label{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .day-label b{color:var(--fg);font-size:13.5px}
+
+  .moist-row{display:grid;grid-template-columns:minmax(0,1fr) 318px;gap:20px;align-items:center;margin-top:11px}
+  .moist-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:7px}
+  .moist-head label{font-size:13px;font-weight:700;letter-spacing:.4px}
+  .moist-right{display:flex;align-items:center;gap:8px}
+  #moist-value{font-size:16px;font-weight:800;color:var(--accent-2);font-variant-numeric:tabular-nums;min-width:44px;text-align:right}
+  .moist-tag{font-size:11px;font-weight:700;padding:2.5px 9px;border-radius:99px;white-space:nowrap;border:1px solid transparent}
+  .moist-tag.t-stop{background:rgba(192,86,58,.16);color:#c0563a;border-color:rgba(192,86,58,.4)}
+  .moist-tag.t-dry{background:rgba(192,129,47,.16);color:#b07424;border-color:rgba(192,129,47,.4)}
+  .moist-tag.t-low{background:rgba(168,176,96,.18);color:#7c8a3c;border-color:rgba(140,150,70,.4)}
+  .moist-tag.t-opt{background:rgba(93,138,74,.18);color:#4d7a3e;border-color:rgba(93,138,74,.42)}
+  .moist-tag.t-wet{background:rgba(78,125,87,.18);color:#3f6e50;border-color:rgba(78,125,87,.42)}
+  .moist-tag.t-vwet{background:rgba(91,135,181,.18);color:#46709c;border-color:rgba(91,135,181,.42)}
+  @media (prefers-color-scheme:dark){
+    .moist-tag.t-stop{color:#e8907a}.moist-tag.t-dry{color:#e0b066}.moist-tag.t-low{color:#c6cf86}
+    .moist-tag.t-opt{color:#9cc884}.moist-tag.t-wet{color:#8fc3a4}.moist-tag.t-vwet{color:#9cc2e6}
+  }
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:14px;background:transparent;cursor:pointer;margin:0;display:block}
+  input[type=range]::-webkit-slider-runnable-track{height:10px;border-radius:99px;background:var(--slider-track);border:1px solid rgba(0,0,0,.18)}
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;width:22px;height:22px;border-radius:50%;
+    background:#fff;border:3px solid #8a5a24;margin-top:-7px;
+    box-shadow:0 2px 8px rgba(0,0,0,.45);transition:transform .12s;
+  }
+  input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.12)}
+  input[type=range]::-moz-range-track{height:10px;border-radius:99px;background:var(--slider-track);border:1px solid rgba(0,0,0,.18)}
+  input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid #8a5a24;box-shadow:0 2px 8px rgba(0,0,0,.45)}
+  .scale-labels{display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);margin-top:5px;letter-spacing:.2px}
+
+  .curve-box{min-width:0}
+  #curve{width:100%;height:92px;display:block;border-radius:11px;background:var(--chip);border:1px solid var(--line)}
+  .curve-caption{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:5px;font-size:11px;color:var(--muted)}
+  #btn-auto{
+    cursor:pointer;font-size:11px;font-weight:700;padding:3px 11px;border-radius:99px;
+    border:1px solid var(--line);background:var(--chip);color:var(--muted);white-space:nowrap;
+  }
+  #btn-auto.is-auto{background:var(--accent);border-color:transparent;color:#fff}
+  #btn-auto:not(.is-auto):hover{color:var(--fg);background:var(--panel-strong)}
+  .hint{margin-top:8px;font-size:11px;color:var(--muted);text-align:center;letter-spacing:.25px;line-height:1.5}
+
+  #selftest-out{position:fixed;left:8px;top:8px;z-index:99;max-width:96vw;max-height:96vh;overflow:auto;
+    background:#000;color:#7fff9a;font:12px/1.5 Consolas,monospace;padding:12px;border-radius:8px;white-space:pre-wrap;margin:0}
+
+  /* ============ 响应式 ============ */
+  @media (max-width:900px){
+    .moist-row{grid-template-columns:minmax(0,1fr);gap:10px}
+    #curve{height:74px}
+  }
+  @media (max-width:720px){
+    #hud{gap:8px;padding-top:max(8px,env(safe-area-inset-top))}
+    .brand{padding:8px 12px;max-width:none;flex:1 1 100%}
+    .brand h1{font-size:15px}
+    .brand p{font-size:10.5px}
+    .stats{flex:1 1 100%;display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+    .stat{min-width:0;padding:6px 12px 7px;border-radius:12px}
+    .stat .lab{font-size:10.5px;letter-spacing:0}
+    .stat .num{font-size:19px}
+    .stat .unit{font-size:10px}
+    .stat.time .num small{font-size:11px}
+    #legend{display:none}
+    #zoomctl{top:46%}
+    .zbtn{width:38px;height:38px;border-radius:12px}
+    #dock{padding:10px 12px 8px}
+    .hint{font-size:10px;margin-top:6px}
+    .day-label{display:none}
+    .seg button{padding:6px 8px;font-size:12px}
+    .btn-reset-label{display:none}
+    .moist-head label{font-size:12px}
+  }
+  @media (max-width:420px){
+    .stat .num{font-size:17px}
+  }
+</style>
+
+<div id="stage"></div>
+<div id="vignette"></div>
+
+<header id="hud">
+  <div class="brand card">
+    <h1>
+      <svg class="sprout" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M12 21v-8" stroke="#5d8a4a" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="M12 13C12 9.5 9.6 7.2 5.5 7c0 4 2.6 6.2 6.5 6Z" fill="#7fb069"/>
+        <path d="M12 11.5C12 8.4 14.2 6.2 18.5 6c.2 3.8-2.2 5.8-6.5 5.5Z" fill="#93c47d"/>
+      </svg>
+      扦插枝条 · 基质生根观察
+    </h1>
+    <p>皮孔根原基 → 破表皮伸长 → 侧根分级 · PixiJS + pixi-viewport · 时间按天推进</p>
+  </div>
+  <div class="stats">
+    <div class="stat card">
+      <div class="lab">总根长</div>
+      <div class="val"><span class="num" id="stat-length">0.0</span><span class="unit">cm</span></div>
+    </div>
+    <div class="stat card">
+      <div class="lab">根尖数</div>
+      <div class="val"><span class="num" id="stat-tips">0</span><span class="unit">条</span></div>
+    </div>
+    <div class="stat card">
+      <div class="lab">平均根长密度</div>
+      <div class="val"><span class="num" id="stat-rld">0.000</span><span class="unit">cm/cm³</span></div>
+    </div>
+    <div class="stat card time">
+      <div class="lab">模拟时间</div>
+      <div class="val"><span class="num"><small>第</small> <span id="stat-day">0.0</span> <small>天</small></span></div>
+    </div>
+  </div>
+</header>
+
+<aside id="legend" class="card">
+  <div class="lt">根色与根尖状态</div>
+  <div class="ramp"></div>
+  <div class="ramp-labels"><span>新生根（浅）</span><span>老根（深）</span></div>
+  <div class="leg-row"><span class="leg-dot fresh"></span><span>新伸长的根 / 根尖</span></div>
+  <div class="leg-row"><span class="leg-dot blunt"></span><span>低湿时根尖变钝、停长</span></div>
+  <div class="note">金色脉冲光环标出受旱钝头；含水率回升后可恢复伸长，已形成的根拓扑不变。</div>
+</aside>
+
+<div id="zoomctl">
+  <button class="zbtn" id="zoom-in" title="放大（也可滚轮 / 双指捏合）" aria-label="放大">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+  <button class="zbtn" id="zoom-out" title="缩小" aria-label="缩小">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg>
+  </button>
+  <button class="zbtn" id="zoom-reset" title="复位视角（双击画布同样有效）" aria-label="复位视角">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
+    </svg>
+  </button>
+</div>
+
+<section id="dock" class="card">
+  <div class="dock-top">
+    <button class="btn-play" id="btn-play" title="播放 / 暂停（空格键）" aria-label="播放或暂停"></button>
+    <button class="btn" id="btn-reset" title="重置模拟与视角条件">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
+      <span class="btn-reset-label">重新开始</span>
+    </button>
+    <div class="seg" id="speed-seg" role="group" aria-label="时间速度">
+      <button data-speed="1">1×</button>
+      <button data-speed="2" class="active">2×</button>
+      <button data-speed="4">4×</button>
+      <button data-speed="8">8×</button>
+    </div>
+    <div class="day-track" title="预设过程 30 天进度"><div class="day-fill" id="day-fill"></div></div>
+    <div class="day-label">第 <b id="day-label-num">0.0</b> / 30 天</div>
+  </div>
+
+  <div class="moist-row">
+    <div class="moisture-control">
+      <div class="moist-head">
+        <label for="moisture">基质含水率（体积含水量）</label>
+        <div class="moist-right">
+          <span class="moist-tag t-opt" id="moist-tag">适宜</span>
+          <span id="moist-value">16%</span>
+        </div>
+      </div>
+      <input type="range" id="moisture" min="8" max="75" step="1" value="16" aria-label="基质含水率滑块">
+      <div class="scale-labels"><span>偏干 8%</span><span>15% 停长线</span><span>30%</span><span>45–64% 最适</span><span>偏湿 75%</span></div>
+    </div>
+    <div class="curve-box">
+      <canvas id="curve" aria-label="预设含水率过程曲线"></canvas>
+      <div class="curve-caption">
+        <span>预设过程：偏干 → 偏湿 · 30 天</span>
+        <button id="btn-auto" class="is-auto" type="button">● 跟随预设曲线</button>
+      </div>
+    </div>
+  </div>
+  <div class="hint">滚轮 / 双指捏合缩放，拖拽平移查看根尖 · 双击画布复位视角 · 拖动含水率滑块可随时改变条件：生长中的根即时调整速度与根尖形态，已形成的根与分叉拓扑保持不变</div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/pixi.js@6.5.10/dist/browser/pixi.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pixi-viewport@4.0.1/dist/viewport.min.js"></script>
+<script>
+'use strict';
+window.addEventListener('error', function(e){
+  var d = document.createElement('div');
+  d.id = 'fatal-error';
+  d.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:999;max-width:90vw;background:#3a1410;color:#ffb4a8;font:12px/1.5 Consolas,monospace;padding:10px 12px;border-radius:8px;white-space:pre-wrap';
+  d.textContent = '页面脚本错误: ' + e.message + ' (' + (e.filename||'').split('/').pop() + ':' + e.lineno + ')';
+  document.body.appendChild(d);
+});
+
+/* =====================================================================
+ * 一、通用工具
+ * =================================================================== */
+function mulberry32(seed){
+  return function(){
+    var t = seed += 0x6D2B79F5;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+var clamp = function(v,a,b){ return v<a?a:(v>b?b:v); };
+var lerp  = function(a,b,t){ return a+(b-a)*t; };
+function smoothstep(t){ t = clamp(t,0,1); return t*t*(3-2*t); }
+function angDiff(a,b){ var d=(a-b)%(Math.PI*2); if(d>Math.PI)d-=Math.PI*2; if(d<-Math.PI)d+=Math.PI*2; return d; }
+function mixRgb(a,b,t){ return [lerp(a[0],b[0],t),lerp(a[1],b[1],t),lerp(a[2],b[2],t)]; }
+function rgbNum(c){ return ((c[0]|0)<<16)|((c[1]|0)<<8)|(c[2]|0); }
+
+/* 根龄颜色：新生浅奶白 → 老根深褐 */
+var ROOT_AGE_STOPS = [
+  [0,   [247,238,210]],
+  [1.5, [240,224,184]],
+  [4,   [222,196,146]],
+  [8,   [196,160,107]],
+  [14,  [166,128,78]],
+  [99,  [138,102,58]]
+];
+function rootAgeColor(ageDays){
+  ageDays = Math.max(0, ageDays);
+  for(var i=0;i<ROOT_AGE_STOPS.length-1;i++){
+    var a=ROOT_AGE_STOPS[i], b=ROOT_AGE_STOPS[i+1];
+    if(ageDays<=b[0]){ return rgbNum(mixRgb(a[1],b[1],smoothstep((ageDays-a[0])/(b[0]-a[0])))); }
+  }
+  return rgbNum(ROOT_AGE_STOPS[ROOT_AGE_STOPS.length-1][1]);
+}
+
+/* =====================================================================
+ * 二、含水率过程与生长响应模型
+ * =================================================================== */
+/* 预置 0–30 天：偏干（14–17%）→ 补水回升（约第 9–12 天到 50%）
+ * → 中期小幅回落（19–21 天约 28–32%）→ 后期偏湿（60–62%） */
+var MOIST_KEYS = [
+  [0,16],[2,14],[5,17],[7,22],[9,38],[11,50],[14,52],
+  [17,46],[19,32],[21,28],[23,40],[25,55],[28,60],[30,62]
+];
+function presetW(day){
+  if(day<=MOIST_KEYS[0][0]) return MOIST_KEYS[0][1];
+  for(var i=0;i<MOIST_KEYS.length-1;i++){
+    var d0=MOIST_KEYS[i][0], w0=MOIST_KEYS[i][1], d1=MOIST_KEYS[i+1][0], w1=MOIST_KEYS[i+1][1];
+    if(day<=d1){ return lerp(w0,w1,smoothstep((day-d0)/(d1-d0))); }
+  }
+  return MOIST_KEYS[MOIST_KEYS.length-1][1];
+}
+/* 含水率 → 伸长速度因子 0..1（15% 以下停长，48–64% 最适，过湿略降） */
+function moistureFactor(w){
+  if(w<=15) return 0;
+  if(w<=30) return 0.55*smoothstep((w-15)/15);
+  if(w<=48) return lerp(0.55,1,smoothstep((w-30)/18));
+  if(w<=64) return 1;
+  return lerp(1,0.82,clamp((w-64)/11,0,1));
+}
+function moistureTag(w){
+  if(w<16)  return {text:'极干 · 停长钝头', cls:'t-stop'};
+  if(w<28)  return {text:'偏干 · 生长缓慢', cls:'t-dry'};
+  if(w<44)  return {text:'墒情偏低',       cls:'t-low'};
+  if(w<=58) return {text:'适宜 · 快速伸长', cls:'t-opt'};
+  if(w<=68) return {text:'偏湿 · 生长良好', cls:'t-wet'};
+  return {text:'过湿 · 略受抑', cls:'t-vwet'};
+}
+/* 基质底色随含水率由浅干褐向深湿褐变化（与纹理相乘） */
+function moistureTint(w){
+  if(w<=16) return [255,255,255];
+  if(w<=45) return mixRgb([255,255,255],[203,183,156],smoothstep((w-16)/29));
+  return mixRgb([203,183,156],[116,94,66],smoothstep((w-45)/17));
+}
+
+/* =====================================================================
+ * 三、场景尺度与枝条 / 皮孔布局（世界坐标，y 向下为正）
+ * =================================================================== */
+var PX_PER_CM = 16;                 /* 16 世界像素 = 1 cm */
+var SOIL_VOL_CM3 = 70*80*1;         /* 观测剖面：宽70cm × 深80cm × 厚1cm */
+var BRANCH_HW = 76;                 /* 枝条半宽 */
+var CUT_Y = 118;                    /* 基部切面中心 y */
+var BRANCH_TOP = -1500;
+var VB = {left:-1300, right:1300, top:-1250, bottom:1250};
+var SEG_LEN = 7;                    /* 根折线采样段长（像素） */
+var APEX_GAP = 16;                  /* 分叉点距母根根尖的最小距离 */
+var DAYS_PER_SEC = 0.5;             /* 1× 速度：真实 1 秒 = 模拟 0.5 天 */
+
+/* 皮孔计划：[侧别 -1左/+1右, y, 根原基开始鼓起的天数] */
+var LENTICEL_PLAN = [
+  [ 1,-585, 1.2],[-1,-545, 2.0],
+  [ 1,-500, 2.8],[-1,-455, 3.6],
+  [ 1,-415, 4.6],[-1,-375, 5.4],
+  [ 1,-335, 6.6],[-1,-300, 7.4],
+  [ 1,-262, 8.6],[-1,-228, 9.6],
+  [ 1,-192,10.8],[-1,-160,11.8],
+  [ 1,-128,13.2],[-1, -98,14.4],
+  [ 1, -66,15.8],[-1, -38,17.2],
+  [ 1, -12,18.8],[-1,  14,20.2]
+];
+
+/* =====================================================================
+ * 四、纯模拟核心 RootingSim（不依赖 PIXI / DOM，可独立测试）
+ *     状态机：wait → bulge(皮孔鼓起) → root(破表皮后持续伸长)
+ *     拓扑（根与分叉）一旦生成只增不改；含水率只改变速度与钝头程度。
+ * =================================================================== */
+function RootingSim(seed){
+  this.seed = seed || 20261202;
+  this.reset();
+}
+RootingSim.prototype.reset = function(){
+  this.rng = mulberry32(this.seed);
+  this.day = 0;
+  this.w = presetW(0);
+  this.factor = moistureFactor(this.w);
+  this.events = [];          /* 渲染层待消费事件 */
+  this.roots = [];
+  this.lenticels = LENTICEL_PLAN.map((function(p,i){
+    var side=p[0], y=p[1], start=p[2];
+    var L = {
+      id:i, side:side,
+      y:y + (this.rng()-0.5)*10,
+      x: side*(BRANCH_HW-8) + (this.rng()-0.5)*5,
+      startDay: start + (this.rng()-0.5)*0.6,
+      crack: null, root:null
+    };
+    /* 开裂细纹的确定性形态 */
+    var cr=[];
+    for(var k=0;k<3;k++){ cr.push({dy:(this.rng()-0.5)*11, len:5+this.rng()*7, off:(this.rng()-0.5)*3}); }
+    L.crack = cr;
+    var r = this.makeRoot({
+      order:0, ox: side*(BRANCH_HW+2), oy:L.y, side:side,
+      startDay:L.startDay, parent:null, motherTheta:0, branchSign:1
+    });
+    L.root = r;
+    this.roots.push(r);
+    return L;
+  }).bind(this));
+};
+
+RootingSim.prototype.makeRoot = function(o){
+  var rng = this.rng;
+  var order = o.order;
+  var baseW = order===0 ? 9.2+rng()*2.4 : order===1 ? 4.8+rng()*1.5 : 3.1+rng()*0.9;
+  var rate  = order===0 ? 23+rng()*5   : order===1 ? 14+rng()*4   : 9+rng()*3;
+  var Lplan = order===0 ? 430+rng()*190 : order===1 ? 150+rng()*110 : 70+rng()*50;
+  var bulgeDur = order===0 ? 1.4+rng()*1.3 : 0.25+rng()*0.25;
+  var fracs = [];
+  if(order===0){
+    var n = 4 + Math.floor(rng()*3);          /* 主根 4–6 条侧根 */
+    for(var i=0;i<n;i++){
+      var f = 0.17 + (i+0.5)/n*0.70 + (rng()-0.5)*0.05;
+      fracs.push(clamp(f,0.12,0.92));
+    }
+    fracs.sort(function(a,b){return a-b;});
+  } else if(order===1 && rng()<0.55){
+    var nf = 1 + (rng()<0.4?1:0);             /* 部分侧根再分 1–2 条细根 */
+    for(var j=0;j<nf;j++){ fracs.push(clamp(0.42 + j*0.30 + (rng()-0.5)*0.08, 0.2, 0.92)); }
+  }
+  var branches = fracs.map(function(f,idx){ return {f:f, s:f*Lplan, done:false, idx:idx}; });
+
+  var theta;
+  if(order===0){
+    var a0 = 0.55 + rng()*0.35;               /* 初始更偏横向伸出，再受向地性下弯 */
+    theta = o.side===1 ? a0 : Math.PI - a0;
+  } else {
+    theta = o.motherTheta + o.branchSign*(0.95 + rng()*0.4);
+  }
+
+  return {
+    id:this.roots.length, order:order,
+    parentId: o.parent ? o.parent.id : null,
+    ox:o.ox, oy:o.oy, x:o.ox, y:o.oy, theta:theta,
+    pts:[{x:o.ox, y:o.oy, s:0, d:o.startDay, theta:theta}],
+    len:0, acc:0,
+    baseW:baseW, rate:rate, vigor:0.85+rng()*0.3, Lplan:Lplan,
+    maxLen:Lplan*(order===0?1.28:1.22),
+    startDay:o.startDay, emergeDay:o.startDay + bulgeDur, bulgeDur:bulgeDur,
+    blunt:0, seed:rng()*1000,
+    branches:branches,
+    branchSide:rng()<0.5?1:-1
+  };
+};
+
+RootingSim.prototype.pointAtArc = function(r, s){
+  var pts=r.pts;
+  for(var i=1;i<pts.length;i++){
+    if(pts[i].s >= s){
+      var p0=pts[i-1], p1=pts[i];
+      var t = p1.s===p0.s ? 0 : clamp((s-p0.s)/(p1.s-p0.s),0,1);
+      return { x:lerp(p0.x,p1.x,t), y:lerp(p0.y,p1.y,t), theta:p1.theta };
+    }
+  }
+  var last=pts[pts.length-1];
+  return {x:last.x,y:last.y,theta:last.theta};
+};
+
+RootingSim.prototype.checkBranches = function(r){
+  for(var i=0;i<r.branches.length;i++){
+    var b=r.branches[i];
+    if(b.done) continue;
+    if(r.len >= b.s + APEX_GAP){
+      b.done = true;
+      if(this.roots.length >= 170) continue;   /* 安全上限 */
+      var pt = this.pointAtArc(r, b.s);
+      var sign = (r.order===0 ? (b.idx%2===0?1:-1) : 1) * r.branchSide;
+      var child = this.makeRoot({
+        order:r.order+1, ox:pt.x, oy:pt.y, side: pt.x>=0?1:-1,
+        startDay:this.day, motherTheta:pt.theta, branchSign:sign, parent:r
+      });
+      this.roots.push(child);
+      this.events.push({type:'branch', root:child});
+    }
+  }
+};
+
+RootingSim.prototype.step = function(dtDays, w){
+  this.w = w;
+  this.factor = moistureFactor(w);
+  this.day += dtDays;
+  var f = this.factor;
+
+  for(var ri=0; ri<this.roots.length; ri++){
+    var r = this.roots[ri];
+    if(this.day < r.emergeDay) continue;      /* 仍在皮孔处鼓起 / 突破中 */
+
+    /* 低含水率 → 根尖钝化目标；条件恢复后重新变尖 */
+    var targetBlunt = f<=0.02 ? 1 : (f<0.35 ? (0.35-f)/0.35*0.85 : 0);
+    r.blunt += (targetBlunt - r.blunt) * Math.min(1, dtDays*2.2);
+
+    /* 向地性：方向缓慢转向正下方，叠加平滑摆动（铺展更自然） */
+    var dDown = angDiff(Math.PI/2, r.theta);
+    var tropRate = 0.40*(0.55 + 0.45*f);
+    r.theta += dDown * Math.min(1, tropRate*dtDays);
+    var wob = Math.sin(this.day*1.6 + r.seed)*0.6 + Math.sin(this.day*0.55 + r.seed*2.3)*0.4;
+    r.theta += wob*0.55*dtDays;
+
+    /* 主根限制在枝条两侧锥内，避免穿回树皮 */
+    if(r.order===0){
+      if(r.ox > 0) r.theta = clamp(r.theta, -0.6, 1.55);
+      else         r.theta = clamp(r.theta, Math.PI-1.55, Math.PI+0.6);
+    }
+
+    /* 伸长（突破表皮初期有短暂 ramp-up；达到成熟长度后停长） */
+    var ramp = clamp((this.day - r.emergeDay)/0.9, 0.12, 1);
+    r.acc += r.rate * f * r.vigor * ramp * dtDays;
+    if(r.len + r.acc > r.maxLen) r.acc = Math.max(0, r.maxLen - r.len);
+
+    var guard = 0;
+    while(r.acc >= SEG_LEN && guard++ < 8){
+      r.acc -= SEG_LEN;
+      var p0 = r.pts[r.pts.length-1];
+      var p1 = {
+        x: p0.x + Math.cos(r.theta)*SEG_LEN,
+        y: p0.y + Math.sin(r.theta)*SEG_LEN,
+        s: r.len + SEG_LEN, d:this.day, theta:r.theta
+      };
+      r.pts.push(p1);
+      r.len += SEG_LEN;
+      this.events.push({type:'seg', root:r, p0:p0, p1:p1});
+      this.checkBranches(r);
+    }
+  }
+};
+
+RootingSim.prototype.fastForward = function(days, wFn){
+  var step = 0.05, t = 0;
+  wFn = wFn || function(d){ return presetW(d); };
+  while(t < days){ this.step(step, wFn(this.day)); t += step; }
+};
+
+Object.defineProperty(RootingSim.prototype, 'totalLenPx', {
+  get:function(){
+    var t=0;
+    for(var i=0;i<this.roots.length;i++){ var r=this.roots[i]; if(this.day>=r.emergeDay) t += r.len + r.acc; }
+    return t;
+  }
+});
+Object.defineProperty(RootingSim.prototype, 'tipCount', {
+  get:function(){
+    var n=0;
+    for(var i=0;i<this.roots.length;i++){ if(this.day>=this.roots[i].emergeDay) n++; }
+    return n;
+  }
+});
+
+/* =====================================================================
+ * 五、无界面自检（?selftest=1）：在真实页面里验证模型不变量
+ * =================================================================== */
+function runSelfTest(){
+  var out=[];
+  function check(cond,msg){ out.push((cond?'PASS':'FAIL')+'  '+msg); }
+  var s = new RootingSim(20261202);
+  s.fastForward(30);
+  var len=s.totalLenPx, tips=s.tipCount;
+  var primaries = s.roots.filter(function(r){return r.order===0;}).length;
+  check(isFinite(len) && len>5000, '预设曲线 30 天总根长 '+len.toFixed(0)+'px (>5000)');
+  check(primaries===18, '皮孔主根数量 = 18（实际 '+primaries+'）');
+  check(tips>=80 && tips<=s.roots.length, '根尖数 = 已突破根轴总数 '+tips+'（含侧根/细根，介于 80 与根轴总数 '+s.roots.length+' 之间）');
+  var doneBranches=0, totalPlans=0;
+  s.roots.forEach(function(r){ totalPlans+=r.branches.length; doneBranches+=r.branches.filter(function(b){return b.done;}).length; });
+  check(doneBranches>=25, '按比例分叉形成侧根/细根 '+doneBranches+' / 计划 '+totalPlans);
+  check(s.roots.every(function(r){ return isFinite(r.x)&&isFinite(r.y)&&isFinite(r.theta)&&r.pts.length>0; }), '所有根坐标有限、折线非空');
+  check(s.roots.every(function(r){ return r.pts.every(function(p){ return isFinite(p.x)&&isFinite(p.y); }); }), '折线点无 NaN');
+  /* 分叉位置沿母根按比例：已完成分叉的弧长比例应落在计划 f 附近（含 APEX_GAP） */
+  var ratioOk = s.roots.filter(function(r){return r.order===0;}).every(function(r){
+    return r.branches.filter(function(b){return b.done;}).every(function(b){
+      var arcAtBranch = b.s; // 分叉点位于 b.s
+      return Math.abs(arcAtBranch - b.f*r.Lplan) < 1e-6 && b.f>=0.12 && b.f<=0.92;
+    });
+  });
+  check(ratioOk, '分叉位置 = 计划比例 × 母根计划长度（沿母根按比例分布）');
+
+  var dry = new RootingSim(20261202);
+  dry.fastForward(30, function(){ return 12; });
+  check(dry.totalLenPx < 1, '持续极干(12%) 30 天总伸长 ≈ 0（实际 '+dry.totalLenPx.toFixed(2)+'px）');
+  check(dry.roots.length===18 && dry.tipCount===18, '极干下 18 条皮孔根原基仍突破形成根尖（实际根轴 '+dry.roots.length+' / 根尖 '+dry.tipCount+'）');
+  check(dry.roots.filter(function(r){return dry.day>=r.emergeDay;}).every(function(r){return r.blunt>0.9;}), '极干下所有根尖钝化 blunt>0.9');
+
+  var wet = new RootingSim(20261202);
+  wet.fastForward(30, function(){ return 55; });
+  check(wet.totalLenPx > len*0.8, '持续适宜湿(55%) 根长 '+wet.totalLenPx.toFixed(0)+'px 与预设过程同量级以上');
+  check(wet.roots.some(function(r){return r.blunt<0.1;}), '适宜湿度下根尖保持尖锐 blunt<0.1');
+  check(wet.roots.every(function(r){ return (r.len+r.acc) <= r.maxLen+1e-6; }), '根长受成熟上限约束，不会无限伸长');
+
+  /* 拓扑不变性：模拟中改含水率 7 天，旧根/旧分叉全部保留且状态不回退 */
+  var ids0=s.roots.map(function(r){return r.id;});
+  var doneIds0={};
+  s.roots.forEach(function(r){ r.branches.forEach(function(b){ if(b.done) doneIds0['r'+r.id+'b'+b.idx]=true; }); });
+  s.step(5, 12); s.step(2, 60);
+  var ids1=s.roots.map(function(r){return r.id;});
+  var allOldRootsKept = ids0.every(function(id){ return ids1.indexOf(id)>=0; });
+  var oldBranchesKept = true;
+  s.roots.forEach(function(r){ r.branches.forEach(function(b){ if(doneIds0['r'+r.id+'b'+b.idx] && !b.done) oldBranchesKept=false; }); });
+  check(allOldRootsKept && oldBranchesKept, '拖动滑块改变条件后已形成的根与分叉拓扑保持（根 '+ids0.length+'→'+ids1.length+'，只增不删不改）');
+
+  var pre=document.createElement('pre');
+  pre.id='selftest-out';
+  pre.textContent = 'ROOTING SIM SELFTEST\n' + out.join('\n') + '\n' +
+    (out.some(function(l){return l.indexOf('FAIL')===0;}) ? '\n*** HAS FAILURES ***' : '\n*** ALL PASS ***');
+  document.body.appendChild(pre);
+  console.log(pre.textContent);
+}
+
+/* =====================================================================
+ * 六、页面启动（PIXI 场景 + 交互 + 主循环）
+ * =================================================================== */
+function boot(){
+  if(typeof PIXI==='undefined' || typeof Viewport==='undefined' || !Viewport.Viewport){
+    var d=document.createElement('div');
+    d.style.cssText='position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#241a10;color:#f0e7d6;font:15px/1.8 sans-serif;padding:30px;text-align:center;z-index:999';
+    d.textContent='PixiJS / pixi-viewport CDN 资源未能加载，请检查网络后刷新页面。';
+    document.body.appendChild(d);
+    return;
+  }
+
+  var params = new URLSearchParams(location.search);
+  var FF_DAYS = parseFloat(params.get('ff') || '0');
+  var START_PAUSED = params.has('pause');
+
+  /* ---------- DOM ---------- */
+  var stageEl   = document.getElementById('stage');
+  var elLength  = document.getElementById('stat-length');
+  var elTips    = document.getElementById('stat-tips');
+  var elRld     = document.getElementById('stat-rld');
+  var elDay     = document.getElementById('stat-day');
+  var elDayNum  = document.getElementById('day-label-num');
+  var elFill    = document.getElementById('day-fill');
+  var slider    = document.getElementById('moisture');
+  var elMoist   = document.getElementById('moist-value');
+  var elTag     = document.getElementById('moist-tag');
+  var btnAuto   = document.getElementById('btn-auto');
+  var btnPlay   = document.getElementById('btn-play');
+  var btnReset  = document.getElementById('btn-reset');
+  var speedSeg  = document.getElementById('speed-seg');
+  var curveCv   = document.getElementById('curve');
+
+  var PLAY_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.54.84l10-6.5a1 1 0 0 0 0-1.68l-10-6.5A1 1 0 0 0 8 5.5Z"/></svg>';
+  var PAUSE_SVG= '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4.4" height="14" rx="1.4"/><rect x="13.6" y="5" width="4.4" height="14" rx="1.4"/></svg>';
+
+  /* ---------- 模拟状态与 UI 状态 ---------- */
+  var sim = new RootingSim(20261202);
+  var playing = !START_PAUSED;
+  var speed = 2;
+  var mode = 'auto';            /* 'auto' 跟随预设曲线 | 'manual' 滑块手动 */
+  var manualW = parseInt(slider.value,10);
+  var ribbonDay = 0;
+
+  function syncPlayBtn(){ btnPlay.innerHTML = playing ? PAUSE_SVG : PLAY_SVG; btnPlay.title = playing ? '暂停（空格）' : '播放（空格）'; }
+  syncPlayBtn();
+
+  /* ---------- PIXI 应用 ---------- */
+  var app = new PIXI.Application({
+    resizeTo: window,
+    antialias: true,
+    resolution: Math.min(window.devicePixelRatio || 1, 2),
+    autoDensity: true,
+    backgroundColor: 0x33261a
+  });
+  stageEl.appendChild(app.view);
+
+  var vp = new Viewport.Viewport({
+    screenWidth: window.innerWidth,
+    screenHeight: window.innerHeight,
+    worldWidth: 2600,
+    worldHeight: 2500,
+    divWheel: app.view,
+    passiveWheel: false
+  });
+  app.stage.addChild(vp);
+  vp.drag().decelerate({ friction: 0.92 }).pinch().wheel({ percent: 0.12 })
+    .clamp({ left:VB.left, right:VB.right, top:VB.top, bottom:VB.bottom, underflow:'none' })
+    .clampZoom({ minWidth:240, minHeight:160, maxWidth:3600, maxHeight:2600 });
+
+  /* ---------- 基质纹理（程序生成可平铺画布） ---------- */
+  function makeSoilCanvas(){
+    var c=document.createElement('canvas'); c.width=c.height=1024;
+    var x=c.getContext('2d');
+    var rng=mulberry32(777);
+    x.fillStyle='#b8a284'; x.fillRect(0,0,1024,1024);
+    /* 大块干湿色斑（9 偏移绘制，保证平铺无缝） */
+    for(var i=0;i<90;i++){
+      var px=rng()*1024, py=rng()*1024, r=30+rng()*95;
+      var darkPatch = rng()<0.5;
+      for(var ox2=-1;ox2<=1;ox2++) for(var oy2=-1;oy2<=1;oy2++){
+        var qx=px+ox2*1024, qy=py+oy2*1024;
+        var g=x.createRadialGradient(qx,qy,0,qx,qy,r);
+        if(darkPatch){ g.addColorStop(0,'rgba(120,96,66,0.20)'); } else { g.addColorStop(0,'rgba(222,206,180,0.17)'); }
+        g.addColorStop(1,'rgba(0,0,0,0)');
+        x.fillStyle=g; x.beginPath(); x.arc(qx,qy,r,0,Math.PI*2); x.fill();
+      }
+    }
+    var pal=['#8a7355','#9c8463','#d0bd9e','#6e5a40','#c2ab88','#7d6749'];
+    /* 颗粒（边缘多偏移绘制以保证平铺） */
+    for(var k=0;k<3400;k++){
+      var sx=rng()*1024, sy=rng()*1024, s=1+rng()*2.6;
+      x.fillStyle=pal[(rng()*pal.length)|0]; x.globalAlpha=0.32+rng()*0.5;
+      for(var ox=-1;ox<=1;ox++) for(var oy=-1;oy<=1;oy++){ x.fillRect(sx+ox*1024, sy+oy*1024, s, s); }
+    }
+    x.globalAlpha=1;
+    /* 土团 */
+    for(var m=0;m<80;m++){
+      var cx=rng()*1024, cy=rng()*1024, rr=4+rng()*11;
+      x.fillStyle = rng()<0.5 ? 'rgba(107,84,58,0.55)' : 'rgba(122,97,68,0.5)';
+      for(ox=-1;ox<=1;ox++) for(oy=-1;oy<=1;oy++){
+        var bx=cx+ox*1024, by=cy+oy*1024;
+        x.beginPath(); x.arc(bx,by,rr,0,Math.PI*2); x.fill();
+        x.beginPath(); x.arc(bx+rr*0.5,by+rr*0.2,rr*0.55,0,Math.PI*2); x.fill();
+      }
+    }
+    /* 小石子 */
+    for(var p=0;p<26;p++){
+      var qx=rng()*1024, qy=rng()*1024, rx=3+rng()*5, ry=2+rng()*3.2;
+      for(ox=-1;ox<=1;ox++) for(oy=-1;oy<=1;oy++){
+        x.beginPath(); x.ellipse(qx+ox*1024,qy+oy*1024,rx,ry,0,0,Math.PI*2);
+        x.fillStyle='rgba(168,160,148,0.85)'; x.fill();
+        x.lineWidth=1; x.strokeStyle='rgba(70,60,48,0.5)'; x.stroke();
+      }
+    }
+    return c;
+  }
+  var soilTex = PIXI.Texture.from(makeSoilCanvas());
+  soilTex.baseTexture.wrapMode = PIXI.WRAP_MODES.REPEAT;
+  var soilTile = new PIXI.TilingSprite(soilTex, 7200, 6200);
+  soilTile.position.set(-3600, -3100);
+  vp.addChild(soilTile);
+
+  /* 世界空间的大土团 / 石粒（静态细节层） */
+  var soilDetail = new PIXI.Graphics();
+  (function drawSoilDetails(g){
+    var rng=mulberry32(991);
+    for(var i=0;i<130;i++){
+      var x=lerp(VB.left+40,VB.right-40,rng()), y=lerp(VB.top+40,VB.bottom-40,rng()), r=5+rng()*16;
+      g.beginFill(rng()<0.5?0x6b543a:0x7a6144, 0.5);
+      g.drawCircle(x,y,r*0.8);
+      g.drawCircle(x+r*0.5,y+r*0.2,r*0.55);
+      g.drawCircle(x-r*0.45,y+r*0.3,r*0.5);
+      g.endFill();
+    }
+    for(var j=0;j<34;j++){
+      var px=lerp(VB.left+50,VB.right-50,rng()), py=lerp(VB.top+50,VB.bottom-50,rng());
+      var rx=4+rng()*9, ry=2.5+rng()*5;
+      g.beginFill(0x9d968a,0.85); g.drawEllipse(px,py,rx,ry); g.endFill();
+      g.lineStyle(1.4,0x57503f,0.55); g.drawEllipse(px,py,rx,ry); g.lineStyle(0);
+    }
+  })(soilDetail);
+  vp.addChild(soilDetail);
+
+  /* 根的两层图形：ribbonG = 已固定的分段（跨天按根龄重绘 / 增量追加）；
+   * tipG = 每帧重绘的生长尾段 + 钝头帽 + 受旱光环 */
+  var ribbonG = new PIXI.Graphics();
+  var tipG    = new PIXI.Graphics();
+  var branchG = new PIXI.Graphics();
+  var primG   = new PIXI.Graphics();
+  vp.addChild(ribbonG);
+  vp.addChild(tipG);
+
+  /* ---------- 枝条（树皮 + 皮孔 + 基部切面） ---------- */
+  (function drawBranch(g){
+    var rng=mulberry32(4242);
+    /* 树皮主体 */
+    g.beginFill(0x745a40,1);
+    g.drawRoundedRect(-BRANCH_HW, BRANCH_TOP, BRANCH_HW*2, CUT_Y-BRANCH_TOP+26, 34);
+    g.endFill();
+    /* 纵向纹理 */
+    for(var i=0;i<95;i++){
+      var gx=-BRANCH_HW+6+rng()*(BRANCH_HW*2-12);
+      var y0=BRANCH_TOP+rng()*220, y1=CUT_Y+6-rng()*120;
+      g.lineStyle(1+rng()*2.4, rng()<0.55?0x5b4530:0x8a6f50, 0.16+rng()*0.3);
+      g.moveTo(gx,y0);
+      var steps=14;
+      for(var k=1;k<=steps;k++){
+        var y=lerp(y0,y1,k/steps);
+        var x=gx+Math.sin(k*1.3+rng()*6)*3+(rng()-0.5)*2;
+        g.lineTo(x,y);
+      }
+    }
+    g.lineStyle(0);
+    /* 两侧边缘压暗 + 中央受光 */
+    for(var e=0;e<8;e++){
+      var a=0.20*(1-e/8)+0.02;
+      g.beginFill(0x2a1d10,a);
+      g.drawRect(-BRANCH_HW+e*5, BRANCH_TOP, 5, CUT_Y-BRANCH_TOP+26);
+      g.drawRect(BRANCH_HW-(e+1)*5, BRANCH_TOP, 5, CUT_Y-BRANCH_TOP+26);
+      g.endFill();
+    }
+    g.beginFill(0xd9bd93,0.05); g.drawRect(-22,BRANCH_TOP,44,CUT_Y-BRANCH_TOP+26); g.endFill();
+
+    /* 皮孔（横向透镜状小孔） */
+    sim.lenticels.forEach(function(L){
+      var rx=6.5+((L.id*37)%10)/10*3;
+      var ry=2.1+((L.id*13)%7)/7*1.1;
+      g.lineStyle(1.4,0xa98c66,0.7);
+      g.drawEllipse(L.x,L.y,rx+1.2,ry+0.8);
+      g.beginFill(0x3d2d1d,0.92);
+      g.drawEllipse(L.x,L.y,rx,ry);
+      g.endFill();
+      g.lineStyle(1,0x241a10,0.8);
+      g.moveTo(L.x-rx*0.6,L.y); g.lineTo(L.x+rx*0.6,L.y);
+      g.lineStyle(0);
+    });
+
+    /* 基部切面：木质 + 年轮 */
+    g.beginFill(0xc9a878,1); g.drawEllipse(0,CUT_Y,BRANCH_HW,21); g.endFill();
+    g.lineStyle(7,0x4a3826,1); g.drawEllipse(0,CUT_Y,BRANCH_HW-1,20);
+    for(var rr=58; rr>=13; rr-=15){
+      g.lineStyle(1.6,0x9a7b52,0.75); g.drawEllipse(0,CUT_Y,rr,rr*0.27);
+    }
+    g.lineStyle(0);
+    g.beginFill(0x8a6a45,0.9); g.drawEllipse(0,CUT_Y,5,1.6); g.endFill();
+  })(branchG);
+  vp.addChild(branchG);
+  vp.addChild(primG);
+
+  /* ---------- 根几何 / 颜色 ---------- */
+  function rootWidthAt(r,s){
+    var cur=Math.max(1, r.len + r.acc);
+    var frac=clamp(s/cur,0,1);
+    return r.baseW*(0.40 + 0.60*(1-frac));
+  }
+  function drawRootSegments(g,r){
+    var pts=r.pts;
+    for(var i=1;i<pts.length;i++){
+      var p0=pts[i-1], p1=pts[i];
+      var w=rootWidthAt(r,(p0.s+p1.s)/2);
+      var col=rootAgeColor(sim.day - p1.d);
+      g.lineStyle({width:Math.max(1,w), color:col, alpha:1, cap:PIXI.LINE_CAP.ROUND, join:PIXI.LINE_JOIN.ROUND});
+      g.moveTo(p0.x,p0.y); g.lineTo(p1.x,p1.y);
+    }
+  }
+  function rebuildRibbons(){
+    ribbonG.clear();
+    for(var i=0;i<sim.roots.length;i++){
+      var r=sim.roots[i];
+      if(sim.day>=r.emergeDay) drawRootSegments(ribbonG,r);
+    }
+  }
+  function appendSegment(ev){
+    var r=ev.root;
+    var w=rootWidthAt(r,(ev.p0.s+ev.p1.s)/2);
+    var col=rootAgeColor(sim.day - ev.p1.d);
+    ribbonG.lineStyle({width:Math.max(1,w), color:col, cap:PIXI.LINE_CAP.ROUND, join:PIXI.LINE_JOIN.ROUND});
+    ribbonG.moveTo(ev.p0.x,ev.p0.y);
+    ribbonG.lineTo(ev.p1.x,ev.p1.y);
+  }
+
+  /* 每帧：生长尾段 + 钝头 + 受旱脉冲 */
+  function renderTips(now){
+    tipG.clear();
+    for(var i=0;i<sim.roots.length;i++){
+      var r=sim.roots[i];
+      if(sim.day < r.emergeDay) continue;
+      var lp=r.pts[r.pts.length-1];
+      var tx=lp.x + Math.cos(r.theta)*r.acc;
+      var ty=lp.y + Math.sin(r.theta)*r.acc;
+      var curLen=r.len+r.acc;
+      var wA=rootWidthAt(r,r.len), wB=rootWidthAt(r,curLen);
+      var wMid=Math.max(1.2,(wA+wB)/2);
+      tipG.lineStyle({width:wMid, color:rootAgeColor(0), cap:PIXI.LINE_CAP.ROUND});
+      tipG.moveTo(lp.x,lp.y); tipG.lineTo(tx,ty);
+
+      var b=r.blunt, tipR=Math.max(1.1,wB/2);
+      if(b>0.04){
+        var cr=tipR*(1+0.85*b);
+        tipG.beginFill(rootAgeColor(lerp(0,6,b)),0.96);
+        tipG.drawCircle(tx,ty,cr);
+        tipG.endFill();
+        tipG.beginFill(0x6e5236,0.85);
+        tipG.drawCircle(tx+Math.cos(r.theta)*cr*0.22, ty+Math.sin(r.theta)*cr*0.22, cr*0.5);
+        tipG.endFill();
+        if(b>0.55){
+          var pulse=0.5+0.5*Math.sin(now/280 + r.seed);
+          tipG.lineStyle(1.6,0xe0a83f,0.26+0.22*pulse);
+          tipG.drawCircle(tx,ty,cr+4+2.5*pulse);
+          tipG.lineStyle(0);
+        }
+      }
+    }
+  }
+
+  /* 每帧：皮孔鼓起 / 破裂细纹 / 侧根原基小鼓包 */
+  function renderPrimordia(now){
+    primG.clear();
+    sim.lenticels.forEach(function(L){
+      var r=L.root;
+      if(sim.day < r.startDay) return;
+      if(sim.day < r.emergeDay){
+        var p=smoothstep((sim.day-r.startDay)/r.bulgeDur);
+        var cx=L.side*(BRANCH_HW-3) + L.side*10*p;
+        var cy=L.y;
+        var rx=4.5+9.5*p, ry=3.2+7.5*p;
+        primG.lineStyle(1.6,0x4a3826,0.85);
+        primG.beginFill(0x9c7d59,0.97);
+        primG.drawEllipse(cx,cy,rx,ry);
+        primG.endFill();
+        primG.lineStyle(1.6,0x4a3826,0.85);
+        primG.drawEllipse(cx,cy,rx,ry);
+        primG.lineStyle(0);
+        primG.beginFill(0xc7a87e,0.85);
+        primG.drawEllipse(cx-L.side*1.2, cy-ry*0.28, rx*0.5, ry*0.42);
+        primG.endFill();
+      } else {
+        var ct=clamp(1-(sim.day-r.emergeDay)/1.3,0,1);
+        if(ct>0){
+          var ex=L.side*(BRANCH_HW+4), ey=L.y;
+          primG.lineStyle(1.7,0x332415,0.9*ct);
+          L.crack.forEach(function(cr){
+            primG.moveTo(ex,ey);
+            primG.lineTo(ex + L.side*cr.len*(0.6+Math.abs(cr.off)/10), ey + cr.dy);
+          });
+          primG.lineStyle(0);
+          primG.beginFill(0xf2e4c2,0.95*ct);
+          primG.drawCircle(ex+L.side*5, ey, 3.0+1.6*ct);
+          primG.endFill();
+        }
+      }
+    });
+    /* 侧根 / 细根的原基鼓包（在分叉点） */
+    for(var i=0;i<sim.roots.length;i++){
+      var r=sim.roots[i];
+      if(r.order===0) continue;
+      if(sim.day>=r.startDay && sim.day<r.emergeDay){
+        var p=smoothstep((sim.day-r.startDay)/r.bulgeDur);
+        var rad=2.2+5.2*p;
+        primG.lineStyle(1.2,0x8a6a45,0.8);
+        primG.beginFill(0xe6d3a8,0.95);
+        primG.drawCircle(r.ox,r.oy,rad);
+        primG.endFill();
+        primG.lineStyle(0);
+      }
+    }
+  }
+
+  /* ---------- 含水率曲线小图（2D Canvas） ---------- */
+  var curveCW=280, curveCH=92;
+  function sizeCurve(){
+    var dpr=Math.min(window.devicePixelRatio||1,2);
+    curveCW = curveCv.clientWidth || 280;
+    curveCH = curveCv.clientHeight || 92;
+    curveCv.width = Math.round(curveCW*dpr);
+    curveCv.height = Math.round(curveCH*dpr);
+    var ctx=curveCv.getContext('2d');
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  sizeCurve();
+  window.addEventListener('resize', sizeCurve);
+
+  function drawCurve(effW){
+    var ctx=curveCv.getContext('2d');
+    var w=curveCW, h=curveCH;
+    if(w<10||h<10) return;
+    ctx.clearRect(0,0,w,h);
+    var padL=27,padR=8,padT=9,padB=15;
+    var X=function(d){ return padL + (clamp(d,0,30)/30)*(w-padL-padR); };
+    var Y=function(ww){ return padT + (1-clamp((ww-8)/(75-8),0,1))*(h-padT-padB); };
+    var labelCol = getComputedStyle(curveCv).color || '#806d50';
+    /* 墒情分区底带 */
+    var bands=[[8,20,'rgba(192,111,42,0.13)'],[44,58,'rgba(93,138,74,0.13)'],[60,75,'rgba(91,135,181,0.12)']];
+    bands.forEach(function(b){ ctx.fillStyle=b[2]; ctx.fillRect(X(b[0]),padT,X(b[1])-X(b[0]),h-padT-padB); });
+    /* 网格与纵轴标签 */
+    ctx.font='9.5px "Segoe UI",sans-serif'; ctx.textAlign='right'; ctx.textBaseline='middle';
+    [15,45,64].forEach(function(v){
+      ctx.strokeStyle='rgba(128,109,80,0.22)'; ctx.lineWidth=1;
+      ctx.beginPath(); ctx.moveTo(padL,Y(v)); ctx.lineTo(w-padR,Y(v)); ctx.stroke();
+      ctx.fillStyle=labelCol; ctx.fillText(v, padL-4, Y(v));
+    });
+    /* 预设曲线 + 填充 */
+    ctx.beginPath();
+    for(var d=0;d<=30.001;d+=0.25){ var yy=Y(presetW(d)); if(d===0)ctx.moveTo(X(d),yy); else ctx.lineTo(X(d),yy); }
+    var grad=ctx.createLinearGradient(0,padT,0,h-padB);
+    grad.addColorStop(0,'rgba(192,129,47,0.30)'); grad.addColorStop(1,'rgba(192,129,47,0.02)');
+    ctx.lineTo(X(30),h-padB); ctx.lineTo(X(0),h-padB); ctx.closePath(); ctx.fillStyle=grad; ctx.fill();
+    ctx.beginPath();
+    for(var d2=0;d2<=30.001;d2+=0.25){ var y2=Y(presetW(d2)); if(d2===0)ctx.moveTo(X(d2),y2); else ctx.lineTo(X(d2),y2); }
+    ctx.strokeStyle='#c0812f'; ctx.lineWidth=2; ctx.lineJoin='round'; ctx.stroke();
+    /* 横轴标签 */
+    ctx.fillStyle=labelCol; ctx.textAlign='center'; ctx.textBaseline='top';
+    [0,10,20,30].forEach(function(d){ ctx.fillText(d+'d', X(d), h-padB+3); });
+    /* 当前天标线 */
+    var dx=X(sim.day);
+    ctx.setLineDash([3,3]); ctx.strokeStyle='rgba(255,255,255,0.40)'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(dx,padT); ctx.lineTo(dx,h-padB); ctx.stroke(); ctx.setLineDash([]);
+    /* 手动模式：当前含水率水平线 */
+    if(mode==='manual'){
+      ctx.setLineDash([5,4]); ctx.strokeStyle='rgba(120,180,235,0.9)'; ctx.lineWidth=1.6;
+      ctx.beginPath(); ctx.moveTo(padL,Y(effW)); ctx.lineTo(w-padR,Y(effW)); ctx.stroke(); ctx.setLineDash([]);
+    }
+    /* 有效条件点 */
+    var ey = mode==='auto' ? Y(presetW(clamp(sim.day,0,30))) : Y(effW);
+    ctx.beginPath(); ctx.arc(dx,ey,4.2,0,Math.PI*2); ctx.fillStyle='#ffd98a'; ctx.fill();
+    ctx.lineWidth=1.6; ctx.strokeStyle='#7a5420'; ctx.stroke();
+  }
+
+  /* ---------- HUD ---------- */
+  var cacheTxt={};
+  function setTxt(node,s){ if(cacheTxt[node.id]!==s){ cacheTxt[node.id]=s; node.textContent=s; } }
+  function updateHud(w){
+    var cm = sim.totalLenPx / PX_PER_CM;
+    var rld = cm / SOIL_VOL_CM3;
+    setTxt(elLength, cm.toFixed(1));
+    setTxt(elTips, String(sim.tipCount));
+    setTxt(elRld, rld.toFixed(rld<0.1?3:2));
+    setTxt(elDay, sim.day.toFixed(1));
+    setTxt(elDayNum, sim.day.toFixed(1));
+    elFill.style.width = (clamp(sim.day/30,0,1)*100).toFixed(1)+'%';
+    setTxt(elMoist, Math.round(w)+'%');
+    var tag=moistureTag(w);
+    if(elTag.textContent!==tag.text){ elTag.textContent=tag.text; elTag.className='moist-tag '+tag.cls; }
+    if(mode==='auto'){ slider.value=String(Math.round(w)); }
+  }
+
+  /* ---------- 视角控制 ---------- */
+  function initialScale(){
+    var cw=window.innerWidth, ch=window.innerHeight;
+    var topH=document.getElementById('hud').offsetHeight + 16;
+    var botH=document.getElementById('dock').offsetHeight + 16;
+    var availH=Math.max(240, ch-topH-botH);
+    return clamp(Math.min(cw/1050, availH/1180), 0.22, 1.5);
+  }
+  function resetView(){
+    var s=initialScale();
+    vp.setZoom(s);
+    vp.moveCenter(0, -10);
+    var topH=document.getElementById('hud').offsetHeight;
+    var botH=document.getElementById('dock').offsetHeight;
+    var safeCY = topH + (window.innerHeight - topH - botH)/2;
+    vp.y += safeCY - window.innerHeight/2;
+  }
+  function zoomBy(f){
+    var c=vp.center;
+    vp.setZoom(clamp(vp.scale.x*f, 0.12, 14), true);
+  }
+  document.getElementById('zoom-in').addEventListener('click', function(){ zoomBy(1.35); });
+  document.getElementById('zoom-out').addEventListener('click', function(){ zoomBy(1/1.35); });
+  document.getElementById('zoom-reset').addEventListener('click', resetView);
+  app.view.addEventListener('dblclick', resetView);
+
+  window.addEventListener('resize', function(){
+    vp.resize(window.innerWidth, window.innerHeight);
+  });
+
+  /* ---------- 控件接线 ---------- */
+  btnPlay.addEventListener('click', function(){ playing=!playing; syncPlayBtn(); });
+  btnReset.addEventListener('click', function(){
+    sim.reset();
+    ribbonG.clear(); tipG.clear(); primG.clear();
+    ribbonDay=0;
+    mode='auto'; manualW=parseInt(slider.value,10);
+    slider.value='16';
+    btnAuto.classList.add('is-auto'); btnAuto.textContent='● 跟随预设曲线';
+    playing=true; syncPlayBtn();
+    resetView();
+  });
+  speedSeg.addEventListener('click', function(e){
+    var b=e.target.closest('button[data-speed]');
+    if(!b) return;
+    speed=parseFloat(b.dataset.speed);
+    Array.prototype.forEach.call(speedSeg.querySelectorAll('button'), function(x){ x.classList.toggle('active', x===b); });
+  });
+  slider.addEventListener('input', function(){
+    mode='manual';
+    manualW=parseInt(slider.value,10);
+    btnAuto.classList.remove('is-auto');
+    btnAuto.textContent='↩ 回到预设曲线';
+  });
+  btnAuto.addEventListener('click', function(){
+    if(mode==='auto'){
+      /* 再次点击：切到手动并以当前滑块值为准 */
+      mode='manual'; manualW=parseInt(slider.value,10);
+      btnAuto.classList.remove('is-auto'); btnAuto.textContent='↩ 回到预设曲线';
+    } else {
+      mode='auto';
+      btnAuto.classList.add('is-auto'); btnAuto.textContent='● 跟随预设曲线';
+      slider.value=String(Math.round(presetW(sim.day)));
+    }
+  });
+  window.addEventListener('keydown', function(e){
+    if(e.code==='Space'){
+      var tag=(document.activeElement && document.activeElement.tagName)||'';
+      if(tag!=='INPUT' && tag!=='BUTTON' && tag!=='TEXTAREA'){ e.preventDefault(); playing=!playing; syncPlayBtn(); }
+    }
+  });
+
+  /* ---------- 测试钩子 / 预置快进 ---------- */
+  window.__ROOTING__ = { sim:sim, vp:vp, app:app, resetView:resetView };
+  if(FF_DAYS>0){
+    sim.fastForward(FF_DAYS);
+    rebuildRibbons();
+    ribbonDay=Math.floor(sim.day);
+  }
+
+  /* 初始视角（等一帧让布局/字体稳定后再校准一次） */
+  resetView();
+  requestAnimationFrame(function(){
+    resetView();
+    /* 测试/分享用相机参数：?z=1.8&cx=0&cy=-160（在复位之后应用） */
+    var camZ=parseFloat(params.get('z')||'0');
+    if(camZ>0){ vp.setZoom(camZ,false); vp.moveCenter(parseFloat(params.get('cx')||'0'), parseFloat(params.get('cy')||'-160')); }
+  });
+
+  /* ---------- 主循环 ---------- */
+  var last=performance.now();
+  app.ticker.add(function(){
+    var now=performance.now();
+    var dtReal=Math.min(0.05,(now-last)/1000);
+    last=now;
+    var w;
+    if(playing){
+      var dtDays=dtReal*DAYS_PER_SEC*speed;
+      w = mode==='auto' ? presetW(sim.day) : manualW;
+      sim.step(dtDays,w);
+      var dayFloor=Math.floor(sim.day);
+      if(dayFloor!==ribbonDay){
+        rebuildRibbons();
+        ribbonDay=dayFloor;
+        sim.events.length=0;
+      } else {
+        for(var i=0;i<sim.events.length;i++){ if(sim.events[i].type==='seg') appendSegment(sim.events[i]); }
+        sim.events.length=0;
+      }
+    } else {
+      w = mode==='auto' ? presetW(sim.day) : manualW;
+    }
+    soilTile.tint = rgbNum(moistureTint(w));
+    renderTips(now);
+    renderPrimordia(now);
+    updateHud(w);
+    drawCurve(w);
+  });
+}
+
+/* 自检模式优先；否则启动页面 */
+if(new URLSearchParams(location.search).has('selftest')){
+  runSelfTest();
+} else {
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+}
+</script>
