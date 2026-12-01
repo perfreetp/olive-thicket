@@ -1,0 +1,76 @@
+PROBE A: {
+ "konva": "object",
+ "charts": "object",
+ "coverage": "object",
+ "pc": "object",
+ "canvases": [
+  {
+   "w": 1252,
+   "h": 645,
+   "cw": 1252,
+   "ch": 645,
+   "disp": "block"
+  },
+  {
+   "w": 629,
+   "h": 150,
+   "cw": 629,
+   "ch": 150,
+   "disp": "block"
+  },
+  {
+   "w": 545,
+   "h": 150,
+   "cw": 545,
+   "ch": 150,
+   "disp": "block"
+  }
+ ],
+ "rect": {
+  "x": 332,
+  "y": 61,
+  "w": 1252,
+  "h": 645
+ },
+ "pixR1": [
+  236,
+  229,
+  208,
+  255
+ ],
+ "pixR2": [
+  168,
+  133,
+  80,
+  255
+ ],
+ "pixSectorA1": [
+  0,
+  0,
+  0,
+  0
+ ],
+ "pixBg": [
+  0,
+  0,
+  0,
+  0
+ ],
+ "rMaskText": "—",
+ "rArea1": "114,162 m²≈ 11.42 公顷",
+ "rAreaU": "236,585 m²≈ 23.66 公顷 · 2 个连通边界",
+ "antRows": 3
+}
+LOGS: (none)
+PROBE B: {
+ "rMask": "12.1°",
+ "rCrest": "北岭主土坡（R1）剖面最高点 26.0 m ｜ 距天线 98 m ｜ 仰角 12.09°",
+ "rArea1": "1,646 m²≈ 0.16 公顷",
+ "rAreaU": "100,450 m²≈ 10.04 公顷 · 3 个连通边界",
+ "activeBtn": "btnPresetB"
+}
+PROBE MOVE: {
+ "rMask": "12.1°",
+ "rArea1": "1,646 m²≈ 0.16 公顷",
+ "rAreaU": "198,886 m²≈ 19.89 公顷 · 3 个连通边界"
+}

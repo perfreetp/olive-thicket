@@ -1,0 +1,5 @@
+
+DevTools listening on ws://127.0.0.1:9222/devtools/browser/eeecdebf-44ee-4019-8683-4aed649274a1
+Created TensorFlow Lite XNNPACK delegate for CPU.
+[40100:58100:1202/031818.247:ERROR:content\browser\network_service_instance_impl.cc:656] Network service crashed or was terminated, restarting service.
+[40100:58100:1202/031818.250:ERROR:content\browser\gpu\gpu_process_host.cc:1042] GPU process exited unexpectedly: exit_code=-1

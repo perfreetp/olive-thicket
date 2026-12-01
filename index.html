@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>野战阵地视域覆盖平面图 · Konva 地形遮蔽分析</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 40 40" width="30" height="30">
+          <circle cx="20" cy="20" r="15" fill="none" stroke="#eaf6ff" stroke-width="1.6" opacity="0.85"/>
+          <circle cx="20" cy="20" r="9" fill="none" stroke="#eaf6ff" stroke-width="1.3" opacity="0.6"/>
+          <circle cx="20" cy="20" r="3.2" fill="#fff"/>
+          <line x1="20" y1="20" x2="31" y2="9" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>
+          <circle cx="31" cy="9" r="2.4" fill="#fde68a"/>
+        </svg>
+      </div>
+      <div>
+        <h1>野战阵地视域覆盖平面图</h1>
+        <p>Konva 交互绘制 · 逐方位 1° 地形遮蔽角 · 扇区实时削切 · 多站并集真实几何求交</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <div class="preset-group">
+        <button id="btnPresetA" class="btn preset active" type="button">方案 A · 坡前开阔组</button>
+        <button id="btnPresetB" class="btn preset" type="button">方案 B · 坡后遮蔽组</button>
+        <button id="btnMoveBehind" class="btn ghost-amber" type="button"
+          title="保留方案 A 的乙、丙两站，仅把选中的甲·主站移到北岭坡后，观察同一副天线的扇区被山脊切开">甲站移到坡后</button>
+      </div>
+      <button id="btnFit" class="btn icon-btn" type="button" title="重新适配视图">⤢ 适配视图</button>
+    </div>
+  </header>
+
+  <div id="main">
+    <aside id="panel">
+      <section class="card">
+        <h2>阵位方案对照</h2>
+        <p class="hint-text">A 组天线处于开阔走廊、扇区完整；B 组把天线置于土坡与建筑之后，扇区被山脊逐度切开。也可直接在图上拖动天线自由对照。</p>
+        <div class="check-row">
+          <label><input type="checkbox" id="tgUnion" checked> 并集边界</label>
+          <label><input type="checkbox" id="tgMarks" checked> 遮蔽顶点</label>
+          <label><input type="checkbox" id="tgLabels" checked> 地形标注</label>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>天线阵位 <span class="card-sub">点击列表或图上天线选中</span></h2>
+        <div id="antList" class="ant-list"></div>
+      </section>
+
+      <section class="card readout-card">
+        <h2>遮蔽与覆盖读数 <span class="live-dot" title="拖动时读数实时刷新"></span></h2>
+        <div class="readout-grid">
+          <div class="ro">
+            <label>法线方位角</label>
+            <div id="rAz" class="readout-num">180.0°</div>
+          </div>
+          <div class="ro">
+            <label>当前方位遮蔽角 m</label>
+            <div id="rMask" class="readout-num ok">—</div>
+          </div>
+        </div>
+        <div id="rVerdict" class="verdict ok">初始化中…</div>
+        <div class="ro-block">
+          <label>遮蔽角顶点（折线剖面最高点）</label>
+          <div id="rCrest" class="ro-text">—</div>
+        </div>
+        <div class="ro-block">
+          <label>法线方向有效覆盖半径</label>
+          <div id="rRange" class="ro-text">—</div>
+        </div>
+        <div class="area-grid">
+          <div class="area-box">
+            <label>单站覆盖面积（削切后）</label>
+            <div id="rArea1" class="area-num">—</div>
+          </div>
+          <div class="area-box union">
+            <label>多站并集覆盖面积（真实几何）</label>
+            <div id="rAreaU" class="area-num">—</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>选中站参数</h2>
+        <div class="ctl">
+          <div class="ctl-head"><label for="slAz">法线方位角（正北 0°，顺时针）</label><span id="slAzVal" class="val">180°</span></div>
+          <div class="az-row">
+            <input type="range" id="slAz" min="0" max="359" step="1" value="180">
+            <input type="number" id="numAz" class="num-az" min="0" max="359" step="1" value="180" aria-label="方位角数值">
+          </div>
+        </div>
+        <div class="ctl">
+          <div class="ctl-head"><label for="slWidth">方位波束宽度（扇形张角）</label><span id="slWidthVal" class="val">84°</span></div>
+          <input type="range" id="slWidth" min="20" max="140" step="1" value="84">
+        </div>
+        <div class="ctl">
+          <div class="ctl-head"><label for="slRange">最大作用半径</label><span id="slRangeVal" class="val">620 m</span></div>
+          <input type="range" id="slRange" min="200" max="900" step="10" value="620">
+        </div>
+        <div class="ctl">
+          <div class="ctl-head"><label for="slHeight">天线相位中心高度</label><span id="slHeightVal" class="val">6.0 m</span></div>
+          <input type="range" id="slHeight" min="2" max="20" step="0.5" value="6">
+        </div>
+        <div class="ctl">
+          <div class="ctl-head"><label for="slElMin">俯仰角范围 · 下限</label><span id="slElMinVal" class="val">-12°</span></div>
+          <input type="range" id="slElMin" min="-30" max="20" step="1" value="-12">
+        </div>
+        <div class="ctl">
+          <div class="ctl-head"><label for="slElMax">俯仰角范围 · 上限</label><span id="slElMaxVal" class="val">28°</span></div>
+          <input type="range" id="slElMax" min="0" max="60" step="1" value="28">
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>图例与遮挡模型</h2>
+        <ul class="legend">
+          <li><span class="sw earth"></span>土坡 / 土丘（折线剖面，高 9–26 m）</li>
+          <li><span class="sw building"></span>建筑轮廓（平顶，高 12–28 m）</li>
+          <li><span class="sw sector"></span>定向天线方位扇区（颜色区分站点）</li>
+          <li><span class="sw line-cyan"></span>多站视域并集边界（真实多边形求交）</li>
+          <li><span class="sw diamond"></span>当前方位遮蔽角最高点</li>
+        </ul>
+        <details class="model-details">
+          <summary>遮挡与削切模型说明</summary>
+          <p>扇区内每 1° 取一条方位射线，与全部土坡、建筑轮廓做线段求交，沿射线展开为“距离—高程”折线剖面；遮蔽角取剖面上各顶点相对天线相位中心仰角的最大值（按剖面最高点算）。扇区在该方位的半径削到第一个高程不低于天线高度的剖面顶点，被挡部分即时移除。</p>
+          <p>三副天线的削切环经 polygon-clipping（Martinez 多边形求交）做真实并集，青色边界取自并集多边形环，不是半透明叠加。拖动「转」手柄或方位滑块改变朝向；抬高天线高度可看到扇区越过土坡重新展开。</p>
+        </details>
+      </section>
+    </aside>
+
+    <main id="mapWrap">
+      <div id="stageContainer"></div>
+      <div id="hintBar">拖动天线本体＝移动阵位　·　拖动白色「转」手柄＝改变朝向　·　空白处拖动＝平移　·　滚轮＝缩放</div>
+      <div id="coordTag">X 0 m · Y 0 m</div>
+      <div id="chartDock">
+        <div class="chart-block">
+          <div class="chart-title" id="profTitle">当前方位地形折线剖面</div>
+          <canvas id="profCanvas"></canvas>
+        </div>
+        <div class="chart-block">
+          <div class="chart-title" id="maskTitle">扇区内逐度遮蔽角曲线</div>
+          <canvas id="maskCanvas"></canvas>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script src="vendor/konva.min.js"></script>
+<script src="vendor/polygon-clipping.umd.min.js"></script>
+<script src="src/coverage.js"></script>
+<script src="src/charts.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>
