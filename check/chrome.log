@@ -1,0 +1,2 @@
+[26088:40524:1202/014650.604:INFO:components\enterprise\browser\controller\chrome_browser_cloud_management_controller.cc:247] No machine level policy manager exists.
+[26088:30056:1202/014650.734:WARNING:chrome\browser\media\router\discovery\discovery_network_list_win.cc:230] Failed to open WLAN handle: 服务尚未启动。 (0x426)
