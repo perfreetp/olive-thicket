@@ -1,0 +1,20 @@
+{
+  "name": "ward-infection-zone-demo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "PixiJS + pixi-viewport 病区院感分区分布演示",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "serve": "node scripts/serve.mjs",
+    "start": "npm run build && node scripts/serve.mjs"
+  },
+  "dependencies": {
+    "pixi.js": "^8.23.0",
+    "pixi-viewport": "^7.1.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.5",
+    "puppeteer-core": "^24.0.0"
+  }
+}

@@ -16,3 +16,7 @@ node_modules/
 __pycache__/
 .venv/
 venv/
+
+# 本地 detached 静态服务器日志
+server.out.log
+server.err.log
